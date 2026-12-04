@@ -1,0 +1,216 @@
+{
+  "schema_version": 2,
+  "project": {
+    "id": "01a24224-b37a-714c-b9b4-b0f1b2c93525",
+    "key": "OMOJI",
+    "name": "omoji",
+    "description": "Fast keyboard-driven Wayland emoji picker in Odin (no daemon, first frame <= 20 ms, 0% idle CPU)",
+    "git_remote": null,
+    "created_at": "2026-12-04T17:40:31.226835625Z",
+    "updated_at": "2026-12-04T17:40:31.226835625Z"
+  },
+  "users": [
+    {
+      "id": "01a235a5-3dea-7089-b9c6-725a4fc80cc1",
+      "name": "bns",
+      "handle": "bns",
+      "is_admin": false,
+      "created_at": "2026-12-02T07:25:51.466447913Z",
+      "updated_at": "2026-12-02T13:41:56.962124223Z"
+    },
+    {
+      "id": "01a235cb-f82f-7487-bf6f-0ac9350900c6",
+      "name": "Antigravity",
+      "handle": "antigravity",
+      "is_admin": false,
+      "created_at": "2026-12-02T08:08:09.519156033Z",
+      "updated_at": "2026-12-02T08:08:09.519156033Z"
+    },
+    {
+      "id": "01a235cb-f82f-7487-bf6f-0aca0bf868a6",
+      "name": "codex",
+      "handle": "codex",
+      "is_admin": false,
+      "created_at": "2026-12-02T08:08:09.519302216Z",
+      "updated_at": "2026-12-02T08:08:09.519302216Z"
+    },
+    {
+      "id": "01a235cb-f82f-7487-bf6f-0acb51c3799d",
+      "name": "opencode",
+      "handle": "opencode",
+      "is_admin": false,
+      "created_at": "2026-12-02T08:08:09.51938707Z",
+      "updated_at": "2026-12-02T08:08:09.51938707Z"
+    }
+  ],
+  "actors": [
+    {
+      "id": "01a24224-b37e-70c7-8a4c-72908d6b51b3",
+      "name": "claude-code",
+      "handle": "claude-code",
+      "archived_at": null,
+      "created_at": "2026-12-04T17:40:31.230565621Z",
+      "updated_at": "2026-12-04T17:40:31.230565621Z"
+    }
+  ],
+  "members": [
+    {
+      "user_id": "01a235a5-3dea-7089-b9c6-725a4fc80cc1",
+      "role": "owner",
+      "created_at": "2026-12-04T17:40:31.226835625Z"
+    },
+    {
+      "user_id": "01a235cb-f82f-7487-bf6f-0ac9350900c6",
+      "role": "editor",
+      "created_at": "2026-12-04T17:40:38.208352433Z"
+    },
+    {
+      "user_id": "01a235cb-f82f-7487-bf6f-0aca0bf868a6",
+      "role": "editor",
+      "created_at": "2026-12-04T17:40:38.20743832Z"
+    },
+    {
+      "user_id": "01a235cb-f82f-7487-bf6f-0acb51c3799d",
+      "role": "editor",
+      "created_at": "2026-12-04T17:40:38.209045808Z"
+    }
+  ],
+  "statuses": [
+    {
+      "id": "01a24224-b37b-7207-8d8c-22321859d381",
+      "name": "backlog",
+      "category": "not_started",
+      "color": "slate",
+      "position": 0,
+      "wip_limit": null,
+      "archived": false,
+      "created_at": "2026-12-04T17:40:31.226835625Z",
+      "updated_at": "2026-12-04T17:40:31.226835625Z"
+    },
+    {
+      "id": "01a24224-b37b-7207-8d8c-22336cab13ad",
+      "name": "todo",
+      "category": "not_started",
+      "color": "blue",
+      "position": 1,
+      "wip_limit": null,
+      "archived": false,
+      "created_at": "2026-12-04T17:40:31.226835625Z",
+      "updated_at": "2026-12-04T17:40:31.226835625Z"
+    },
+    {
+      "id": "01a24224-b37b-7207-8d8c-22347d801059",
+      "name": "doing",
+      "category": "active",
+      "color": "amber",
+      "position": 2,
+      "wip_limit": 3,
+      "archived": false,
+      "created_at": "2026-12-04T17:40:31.226835625Z",
+      "updated_at": "2026-12-04T17:40:31.226835625Z"
+    },
+    {
+      "id": "01a24224-b37b-7207-8d8c-2235c88f14ca",
+      "name": "review",
+      "category": "active",
+      "color": "purple",
+      "position": 3,
+      "wip_limit": null,
+      "archived": false,
+      "created_at": "2026-12-04T17:40:31.226835625Z",
+      "updated_at": "2026-12-04T17:40:31.226835625Z"
+    },
+    {
+      "id": "01a24224-b37b-7207-8d8c-22363136be8f",
+      "name": "done",
+      "category": "done",
+      "color": "green",
+      "position": 4,
+      "wip_limit": null,
+      "archived": false,
+      "created_at": "2026-12-04T17:40:31.226835625Z",
+      "updated_at": "2026-12-04T17:40:31.226835625Z"
+    }
+  ],
+  "phases": [
+    {
+      "id": "01a24224-cec2-724b-863f-bc50c8e88451",
+      "ordinal": 1,
+      "name": "Phase 1: Port & First Frame",
+      "goal": "Port wayland, xkb, text, render, gui from opaste with tests; add trace; open a window and draw one screen of emoji; print per-step timings",
+      "status": "active",
+      "start_on": null,
+      "due_on": null,
+      "position": 0,
+      "created_at": "2026-12-04T17:40:38.210278809Z",
+      "updated_at": "2026-12-04T17:40:38.210278809Z",
+      "file": "phase-1.jsonl"
+    },
+    {
+      "id": "01a24224-cec3-71d1-8066-ca65387f5d81",
+      "ordinal": 2,
+      "name": "Phase 2: Emoji Data & Search",
+      "goal": "Unicode/CLDR generator, flat table, search ranking, font coverage filter",
+      "status": "planned",
+      "start_on": null,
+      "due_on": null,
+      "position": 1,
+      "created_at": "2026-12-04T17:40:38.21137942Z",
+      "updated_at": "2026-12-04T17:40:38.21137942Z",
+      "file": "phase-2.jsonl"
+    },
+    {
+      "id": "01a24224-cec3-71d1-8066-ca67c6d6c5c9",
+      "ordinal": 3,
+      "name": "Phase 3: Components",
+      "goal": "Reusable src/ui components and theme; damage-rectangle redraws",
+      "status": "planned",
+      "start_on": null,
+      "due_on": null,
+      "position": 2,
+      "created_at": "2026-12-04T17:40:38.211565898Z",
+      "updated_at": "2026-12-04T17:40:38.211565898Z",
+      "file": "phase-3.jsonl"
+    },
+    {
+      "id": "01a24224-cec4-7153-9e57-6ab07baabb8d",
+      "ordinal": 4,
+      "name": "Phase 4: Picker",
+      "goal": "Compose the picker; keyboard model; copy and serve; single-window toggle",
+      "status": "planned",
+      "start_on": null,
+      "due_on": null,
+      "position": 3,
+      "created_at": "2026-12-04T17:40:38.212381636Z",
+      "updated_at": "2026-12-04T17:40:38.212381636Z",
+      "file": "phase-4.jsonl"
+    },
+    {
+      "id": "01a24224-cec4-7153-9e57-6ab2f7fe198b",
+      "ordinal": 5,
+      "name": "Phase 5: Usage & Settings",
+      "goal": "Frequent row, skin-tone default, config file, font path cache",
+      "status": "planned",
+      "start_on": null,
+      "due_on": null,
+      "position": 4,
+      "created_at": "2026-12-04T17:40:38.212564683Z",
+      "updated_at": "2026-12-04T17:40:38.212564683Z",
+      "file": "phase-5.jsonl"
+    },
+    {
+      "id": "01a24224-cec4-7153-9e57-6ab493dbf3dc",
+      "ordinal": 6,
+      "name": "Phase 6: Release",
+      "goal": "GNOME shortcut setup, install script, CI release build, budget checks against opaste",
+      "status": "planned",
+      "start_on": null,
+      "due_on": null,
+      "position": 5,
+      "created_at": "2026-12-04T17:40:38.212743492Z",
+      "updated_at": "2026-12-04T17:40:38.212743492Z",
+      "file": "phase-6.jsonl"
+    }
+  ],
+  "assets": []
+}
