@@ -6,18 +6,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/github/v/release/Naz-Ovh/Omoji?style=flat-square&color=f59e0b&labelColor=18181b&label=release" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Linux-Wayland-f59e0b?style=flat-square&labelColor=18181b" alt="Linux Wayland">
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/github/v/release/Naz-Ovh/Omoji?style=flat-square&color=f59e0b&labelColor=18181b&label=release&logo=github&logoColor=white" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Linux-Wayland-f59e0b?style=flat-square&labelColor=18181b&logo=linux&logoColor=white" alt="Linux Wayland">
   <a href="https://odin-lang.org"><img src="https://img.shields.io/badge/written%20in-Odin-3882d2?style=flat-square&labelColor=18181b" alt="Written in Odin"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Debian%20%2F%20Ubuntu-.deb-f59e0b?style=flat-square&labelColor=18181b&logo=debian&logoColor=white" alt="Download .deb"></a>
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Fedora%20%2F%20RHEL-.rpm-f59e0b?style=flat-square&labelColor=18181b&logo=fedora&logoColor=white" alt="Download .rpm"></a>
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Arch%20Linux-.pkg.tar.zst-f59e0b?style=flat-square&labelColor=18181b&logo=archlinux&logoColor=white" alt="Download .pkg.tar.zst"></a>
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Debian-.deb-f59e0b?style=flat-square&labelColor=18181b&logo=debian&logoColor=white" alt="Download .deb"></a>
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Fedora-.rpm-f59e0b?style=flat-square&labelColor=18181b&logo=fedora&logoColor=white" alt="Download .rpm"></a>
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Arch-.pkg.tar.zst-f59e0b?style=flat-square&labelColor=18181b&logo=archlinux&logoColor=white" alt="Download .pkg.tar.zst"></a>
   <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Tarball-.tar.zst-f59e0b?style=flat-square&labelColor=18181b&logo=linux&logoColor=white" alt="Download .tar.zst"></a>
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Installer-.run-f59e0b?style=flat-square&labelColor=18181b&logo=linux&logoColor=white" alt="Download .run"></a>
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest/download/omoji-linux-amd64"><img src="https://img.shields.io/badge/Binary-linux--amd64-f59e0b?style=flat-square&labelColor=18181b&logo=gnubash&logoColor=white" alt="Download linux-amd64 binary"></a>
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/badge/Installer-.run-f59e0b?style=flat-square&labelColor=18181b&logo=gnubash&logoColor=white" alt="Download .run"></a>
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest/download/omoji-linux-amd64"><img src="https://img.shields.io/badge/Binary-amd64-f59e0b?style=flat-square&labelColor=18181b&logo=linux&logoColor=white" alt="Download linux-amd64 binary"></a>
 </p>
 
 <p align="center"><b>A blazingly fast, keyboard-driven emoji picker for Wayland, written in Odin.</b></p>
