@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
-    <img src="docs/brand/banner-light.png" alt="omoji — Wayland emoji picker." width="100%">
+    <img src="docs/brand/banner-light.png" alt="omoji — Easy emoji picker." width="100%">
   </picture>
 </p>
 
