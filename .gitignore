@@ -2,9 +2,19 @@
 /build/
 /dist/
 
-# Binaries left by a bare `odin build src` (named after the package dir)
+# Binaries left by a bare `odin build` or `odin run`
+/omoji
+/gen_emoji
+/pack_omoji
 *.exe
 *.bin
+
+# Stray package artifacts outside build/
+*.deb
+*.rpm
+*.pkg.tar.zst
+*.tar.zst
+*.run
 
 # Compiler & debugger artifacts
 *.o

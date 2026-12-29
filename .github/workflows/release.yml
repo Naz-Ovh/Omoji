@@ -118,13 +118,13 @@ jobs:
           mkdir -p build/release
           cp build/omoji build/release/omoji-linux-amd64
           cp \
-            dist/omoji_*.deb \
-            dist/omoji-*.rpm \
-            dist/omoji-*.pkg.tar.zst \
-            dist/omoji-*.tar.zst \
-            dist/omoji-*.run \
-            dist/install.sh \
-            dist/linux-manifest.json \
+            build/pkg/omoji_*.deb \
+            build/pkg/omoji-*.rpm \
+            build/pkg/omoji-*.pkg.tar.zst \
+            build/pkg/omoji-*.tar.zst \
+            build/pkg/omoji-*.run \
+            build/pkg/install.sh \
+            build/pkg/linux-manifest.json \
             build/release/
           (
             cd build/release

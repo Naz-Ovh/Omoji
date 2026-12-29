@@ -53,7 +53,7 @@ pre_remove() {
 @(private)
 run_pack :: proc() -> int {
 	binary_path := "build/omoji"
-	out_dir := "dist"
+	out_dir := "build/pkg"
 	if len(os.args) >= 2 {
 		binary_path = os.args[1]
 	}

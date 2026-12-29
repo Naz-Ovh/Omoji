@@ -15,7 +15,8 @@ default:
 
 # Regenerate src/emoji/table_gen.odin from data/unicode/.
 gen:
-	odin run tools/gen_emoji {{collections}} -- data/unicode src/emoji/table_gen.odin
+	mkdir -p build/tmp
+	odin run tools/gen_emoji -out:build/tmp/gen_emoji {{collections}} -- data/unicode src/emoji/table_gen.odin
 
 # Build the GNOME Shell module that Odin embeds in the executable.
 gnome-extension:
@@ -41,8 +42,10 @@ check: gnome-extension
 test: gnome-extension
 	#!/usr/bin/env bash
 	set -euo pipefail
+	mkdir -p build/tmp
 	for pkg in $(find {{src}} -name '*_test.odin' -printf '%h\n' | sort -u); do
-		odin test "$pkg" -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true {{collections}} {{vet_flags}}
+		name="${pkg//\//_}"
+		odin test "$pkg" -out:"build/tmp/test_${name}" -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true {{collections}} {{vet_flags}}
 	done
 
 # Format all Odin sources in place using odinfmt.json.
@@ -93,9 +96,11 @@ shortcut binding="<Super>e":
 shortcut-remove:
 	if [ -x ~/.local/bin/{{bin}} ]; then ~/.local/bin/{{bin}} setup --remove; else ./build/{{bin}} setup --remove; fi
 
-# Build Linux packages and installers into dist/ using onaz:pack.
+# Build Linux packages and installers into build/pkg/ using onaz:pack.
 package: release
-	odin run tools/pack_omoji {{collections}} -- build/{{bin}} dist
+	rm -rf build/pkg
+	mkdir -p build/tmp build/pkg
+	odin run tools/pack_omoji -out:build/tmp/pack_omoji {{collections}} -- build/{{bin}} build/pkg
 
 # Verify VERSION is valid SemVer, has a changelog, and is >= highest git tag.
 check-version:
