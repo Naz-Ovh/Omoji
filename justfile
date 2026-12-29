@@ -109,3 +109,22 @@ check-version:
 # Remove build and packaging artifacts.
 clean:
 	rm -rf build dist
+
+# Install the landing page's packages when the lockfile changed.
+[private]
+site-deps:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	if ! cmp -s docs/website/package-lock.json docs/website/node_modules/.omoji-package-lock; then
+		npm --prefix docs/website ci --no-audit --no-fund
+		cp docs/website/package-lock.json docs/website/node_modules/.omoji-package-lock
+	fi
+
+# Run the landing page locally and open it in the browser.
+site: site-deps
+	npm --prefix docs/website run dev -- --open
+
+# Check the landing page and build it into docs/website/build/.
+site-build: site-deps
+	npm --prefix docs/website run check
+	npm --prefix docs/website run build
