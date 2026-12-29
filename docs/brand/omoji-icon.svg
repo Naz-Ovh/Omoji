@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#27272a"/>
+      <stop offset="1" stop-color="#141416"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 268) rotate(90) scale(190)">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face" x1="176" y1="112" x2="344" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde047"/>
+      <stop offset="0.48" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="256" y1="126" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sparkle" x1="372" y1="92" x2="424" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <filter id="drop" x="88" y="96" width="336" height="344" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+
+  <!-- Dark matte squircle tile -->
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="114" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- Soft ambient amber glow behind the emblem -->
+  <circle cx="256" cy="268" r="190" fill="url(#glow)"/>
+
+  <!-- Main emoji emblem -->
+  <g filter="url(#drop)">
+    <circle cx="256" cy="264" r="136" fill="url(#face)"/>
+    <!-- Subtle inner top sheen -->
+    <ellipse cx="256" cy="186" rx="88" ry="44" fill="url(#shine)"/>
+    <!-- Left eye: crisp rounded pill -->
+    <rect x="192" y="216" width="30" height="44" rx="15" fill="#18181b"/>
+    <!-- Right eye: friendly wink arc -->
+    <path d="M286 242C292 224 316 224 322 242" stroke="#18181b" stroke-width="18" stroke-linecap="round"/>
+    <!-- Cheek tints -->
+    <ellipse cx="176" cy="284" rx="19" ry="11" fill="#ea580c" fill-opacity="0.22"/>
+    <ellipse cx="336" cy="284" rx="19" ry="11" fill="#ea580c" fill-opacity="0.22"/>
+    <!-- Confident clean smile -->
+    <path d="M198 298C214 332 298 332 314 298" stroke="#18181b" stroke-width="20" stroke-linecap="round"/>
+  </g>
+
+  <!-- Warm 4-point sparkle accent -->
+  <path d="M398 86C400 107 405 112 426 114C405 116 400 121 398 142C396 121 391 116 370 114C391 112 396 107 398 86Z" fill="url(#sparkle)"/>
+  <circle cx="118" cy="134" r="7" fill="#fde047" fill-opacity="0.65"/>
+</svg>
