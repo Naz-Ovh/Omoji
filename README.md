@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/github/v/release/Naz-Ovh/Omoji?style=flat-square&color=f59e0b&labelColor=18181b&label=release&logo=github&logoColor=white" alt="Latest release"></a>
+  <a href="https://github.com/Naz-Ovh/Omoji/releases/latest"><img src="https://img.shields.io/github/v/release/Naz-Ovh/Omoji?style=flat-square&color=16a34a&labelColor=18181b&label=release&logo=github&logoColor=white" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Linux-Wayland-f59e0b?style=flat-square&labelColor=18181b&logo=linux&logoColor=white" alt="Linux Wayland">
   <a href="https://odin-lang.org"><img src="https://img.shields.io/badge/written%20in-Odin-3882d2?style=flat-square&labelColor=18181b" alt="Written in Odin"></a>
 </p>
