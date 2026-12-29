@@ -56,11 +56,32 @@ run_app :: proc() -> int {
 			help  = "Remove omoji shortcut integration",
 		},
 	}
+	uninstall_flags := [?]clio.Flag{
+		{
+			name  = "purge",
+			short = 'p',
+			kind  = .Bool,
+			help  = "Also remove config, usage history, and caches",
+		},
+		{
+			name          = "de",
+			kind          = .String,
+			value_name    = "NAME",
+			default_value = "auto",
+			choices       = de_choices[:],
+			help          = "Desktop environment override",
+		},
+	}
 	subcommands := [?]clio.Command{
 		{
 			name  = "setup",
 			about = "Configure OS/desktop shortcut integration for omoji",
 			flags = setup_flags[:],
+		},
+		{
+			name  = "uninstall",
+			about = "Remove omoji, its desktop shortcut, and GNOME extension",
+			flags = uninstall_flags[:],
 		},
 	}
 	cmd := clio.Command{
@@ -76,17 +97,27 @@ run_app :: proc() -> int {
 
 	#partial switch err.kind {
 	case .None:
-		if sub, has_sub := clio.match_subcommand(&res); has_sub && sub == "setup" {
-			binding, _ := clio.match_string(&res, "binding")
-			command, _ := clio.match_string(&res, "command")
-			de, _ := clio.match_string(&res, "de")
-			remove := clio.match_bool(&res, "remove")
-			return setup.run(setup.Options{
-				binding = binding,
-				command = command,
-				de      = de,
-				remove  = remove,
-			})
+		if sub, has_sub := clio.match_subcommand(&res); has_sub {
+			if sub == "setup" {
+				binding, _ := clio.match_string(&res, "binding")
+				command, _ := clio.match_string(&res, "command")
+				de, _ := clio.match_string(&res, "de")
+				remove := clio.match_bool(&res, "remove")
+				return setup.run(setup.Options{
+					binding = binding,
+					command = command,
+					de      = de,
+					remove  = remove,
+				})
+			}
+			if sub == "uninstall" {
+				de, _ := clio.match_string(&res, "de")
+				purge := clio.match_bool(&res, "purge")
+				return setup.uninstall(setup.Uninstall_Options{
+					de    = de,
+					purge = purge,
+				})
+			}
 		}
 		return picker.run()
 	case .Help_Requested:

@@ -115,3 +115,66 @@ test_gnome_extension_files_lifecycle :: proc(t: ^testing.T) {
 	testing.expect(t, !os.exists(tmp_dir))
 	testing.expect(t, remove_gnome_extension_files(tmp_dir))
 }
+
+@(test)
+test_uninstall_user_files_and_purge :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	root, err := os.make_directory_temp("", "omoji-uninst-test-*", context.allocator)
+	testing.expect_value(t, err, nil)
+	defer {
+		_ = os.remove_all(root)
+		delete(root)
+	}
+
+	home := concat_temp({root, "/home"})
+	cfg_home := concat_temp({root, "/cfg"})
+	data_home := concat_temp({root, "/data"})
+	cache_home := concat_temp({root, "/cache"})
+
+	dirs := [?]string{
+		concat_temp({home, "/.local/bin"}),
+		concat_temp({home, "/.local/opt/omoji"}),
+		concat_temp({data_home, "/applications"}),
+		concat_temp({data_home, "/icons/hicolor/scalable/apps"}),
+		concat_temp({cfg_home, "/omoji"}),
+		concat_temp({data_home, "/omoji"}),
+		concat_temp({cache_home, "/omoji"}),
+	}
+	for d in dirs {
+		derr := os.make_directory_all(d)
+		testing.expect(t, derr == nil || derr == .Exist)
+	}
+
+	files := [?]string{
+		concat_temp({home, "/.local/bin/omoji"}),
+		concat_temp({home, "/.local/opt/omoji/omoji"}),
+		concat_temp({data_home, "/applications/omoji.desktop"}),
+		concat_temp({data_home, "/icons/hicolor/scalable/apps/omoji.svg"}),
+		concat_temp({cfg_home, "/omoji/config.toml"}),
+		concat_temp({data_home, "/omoji/usage.bin"}),
+		concat_temp({cache_home, "/omoji/tiles.bin"}),
+	}
+	for f in files {
+		testing.expect_value(t, os.write_entire_file(f, transmute([]byte)string("x")), nil)
+	}
+
+	testing.expect(t, remove_user_install(home, data_home))
+	testing.expect(t, !os.exists(files[0]))
+	testing.expect(t, !os.exists(concat_temp({home, "/.local/opt/omoji"})))
+	testing.expect(t, !os.exists(files[2]))
+	testing.expect(t, !os.exists(files[3]))
+
+	// User config/data/cache stay intact until purge is called.
+	testing.expect(t, os.exists(files[4]))
+	testing.expect(t, os.exists(files[5]))
+	testing.expect(t, os.exists(files[6]))
+
+	testing.expect(t, purge_user_dirs(cfg_home, data_home, cache_home))
+	testing.expect(t, !os.exists(concat_temp({cfg_home, "/omoji"})))
+	testing.expect(t, !os.exists(concat_temp({data_home, "/omoji"})))
+	testing.expect(t, !os.exists(concat_temp({cache_home, "/omoji"})))
+
+	// Calling again is idempotent.
+	testing.expect(t, !remove_user_install(home, data_home))
+	testing.expect(t, !purge_user_dirs(cfg_home, data_home, cache_home))
+}

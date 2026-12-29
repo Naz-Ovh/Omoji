@@ -64,6 +64,8 @@ Desktop integration commands:
 ```sh
 omoji setup             # bind Super+E and install GNOME extension (if on GNOME)
 omoji setup --remove    # undo shortcut and remove GNOME extension
+omoji uninstall         # remove shortcut, extension, and installed binary
+omoji uninstall --purge # also remove config, usage history, and caches
 omoji --version         # print installed version
 ```
 
@@ -96,34 +98,20 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system design and component
 
 ## Uninstall
 
-**Installer (`install.sh` / `.run`):**
-
 ```sh
-omoji setup --remove
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --uninstall
+omoji uninstall           # removes shortcut, GNOME extension, and installed binary
+omoji uninstall --purge   # also removes config, usage history, and caches
 ```
 
-For system-wide installs, add `--system`:
-
-```sh
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --system --uninstall
-```
-
-**Distro packages:**
+For distro-managed packages (`.deb`, `.rpm`, `.pkg.tar.zst`), `omoji uninstall` removes desktop integration and prints the exact `sudo apt` / `sudo dnf` / `sudo pacman` command (or runs it automatically if invoked with `sudo`):
 
 - **Debian / Ubuntu (`.deb`):** `sudo apt remove omoji` (runs `omoji setup --remove` automatically via `prerm`)
 - **Arch Linux (`.pkg.tar.zst`):** `sudo pacman -R omoji` (runs `omoji setup --remove` automatically via `pre_remove`)
 - **Fedora / RHEL (`.rpm`):** `omoji setup --remove && sudo dnf remove omoji`
 
-**Tarball (`.tar.zst`) / manual install:**
+You can also uninstall via `install.sh`:
 
 ```sh
-omoji setup --remove
-rm -f ~/.local/bin/omoji
-```
-
-**Optional — remove config, usage history, and caches:**
-
-```sh
-rm -rf ~/.config/omoji ~/.local/share/omoji ~/.cache/omoji
+curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --uninstall
+curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --system --uninstall
 ```
