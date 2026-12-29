@@ -93,3 +93,37 @@ just clean     # remove build/ and dist/
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system design and component details.
+
+## Uninstall
+
+**Installer (`install.sh` / `.run`):**
+
+```sh
+omoji setup --remove
+curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+For system-wide installs, add `--system`:
+
+```sh
+curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --system --uninstall
+```
+
+**Distro packages:**
+
+- **Debian / Ubuntu (`.deb`):** `sudo apt remove omoji` (runs `omoji setup --remove` automatically via `prerm`)
+- **Arch Linux (`.pkg.tar.zst`):** `sudo pacman -R omoji` (runs `omoji setup --remove` automatically via `pre_remove`)
+- **Fedora / RHEL (`.rpm`):** `omoji setup --remove && sudo dnf remove omoji`
+
+**Tarball (`.tar.zst`) / manual install:**
+
+```sh
+omoji setup --remove
+rm -f ~/.local/bin/omoji
+```
+
+**Optional — remove config, usage history, and caches:**
+
+```sh
+rm -rf ~/.config/omoji ~/.local/share/omoji ~/.cache/omoji
+```
