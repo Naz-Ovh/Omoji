@@ -1,44 +1,58 @@
 <script lang="ts">
-	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import spriteUrl from '../lib/emoji/sprite.webp';
+	import Seo from '../lib/components/Seo.svelte';
 	import SiteHeader from '../lib/components/SiteHeader.svelte';
-	import Hero from '../lib/components/Hero.svelte';
-	import DemoFrame from '../lib/demo/DemoFrame.svelte';
-	import Shortcuts from '../lib/components/Shortcuts.svelte';
-	import Speed from '../lib/components/Speed.svelte';
-	import Desktops from '../lib/components/Desktops.svelte';
-	import Install from '../lib/components/Install.svelte';
+	import Intro from '../lib/components/Intro.svelte';
+	import Stage from '../lib/stage/Stage.svelte';
+	import Features from '../lib/features/Features.svelte';
 	import SiteFooter from '../lib/components/SiteFooter.svelte';
-
-	const title = 'omoji · Easy emoji picker for Wayland';
-	const description =
-		'A keyboard-driven emoji picker for Linux and Wayland. Press Super+E, search, hit Enter. No background daemon.';
 </script>
 
+<Seo />
+
 <svelte:head>
-	<title>{title}</title>
-	<meta name="description" content={description} />
-	<meta property="og:type" content="website" />
-	<meta property="og:title" content={title} />
-	<meta property="og:description" content={description} />
-	{#if PUBLIC_SITE_URL}
-		<link rel="canonical" href="{PUBLIC_SITE_URL}/" />
-		<meta property="og:url" content="{PUBLIC_SITE_URL}/" />
-		<meta property="og:image" content="{PUBLIC_SITE_URL}/og.png" />
-		<meta property="og:image:width" content="1200" />
-		<meta property="og:image:height" content="630" />
-		<meta name="twitter:card" content="summary_large_image" />
-	{/if}
 	<link rel="preload" as="image" type="image/webp" href={spriteUrl} />
 </svelte:head>
 
 <SiteHeader />
 <main>
-	<Hero />
-	<DemoFrame />
-	<Shortcuts />
-	<Speed />
-	<Desktops />
-	<Install />
+	<div class="screen">
+		<div class="split wrap">
+			<Intro />
+			<Stage />
+		</div>
+	</div>
+	<Features />
 </main>
 <SiteFooter />
+
+<style>
+	/* The first screen; the features peek in below it. */
+	.screen {
+		display: grid;
+		align-items: center;
+		grid-template-columns: minmax(0, 1fr);
+		min-height: calc(100svh - 76px - 64px);
+		overflow-x: clip;
+	}
+
+	.split {
+		display: grid;
+		grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+		align-items: center;
+		gap: clamp(24px, 3vw, 56px);
+		padding-block: 8px 44px;
+	}
+
+	@media (max-width: 899px) {
+		.screen {
+			display: block;
+		}
+
+		.split {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 40px;
+			padding-block: 12px 36px;
+		}
+	}
+</style>

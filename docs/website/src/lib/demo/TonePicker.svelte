@@ -1,70 +1,54 @@
 <script lang="ts">
-	import { emoji } from '../emoji/sprite';
 	import Emoji from '../components/Emoji.svelte';
-	import type { Outcome, Picker } from './picker.svelte';
+	import { COLUMNS, type Picker } from './picker.svelte';
 
-	let { picker, onoutcome }: { picker: Picker; onoutcome: (outcome: Outcome) => void } = $props();
-
-	// Places the strip above its cell, or below when there is no room, inside the picker.
-	function place(popup: HTMLElement) {
-		const cell = document.getElementById(`demo-cell-${picker.tones?.anchor}`);
-		const root = popup.offsetParent;
-		if (!cell || !root) return;
-		const at = cell.getBoundingClientRect();
-		const box = root.getBoundingClientRect();
-		const x = at.left - box.left + (at.width - popup.offsetWidth) / 2;
-		const above = at.top - box.top - popup.offsetHeight - 2;
-		popup.style.left = `${Math.max(2, Math.min(x, box.width - popup.offsetWidth - 4))}px`;
-		popup.style.top = `${above < 0 ? at.bottom - box.top + 2 : above}px`;
-	}
+	let { picker }: { picker: Picker } = $props();
 </script>
 
 {#if picker.tones}
-	<div class="tones" data-tones role="listbox" aria-label="Skin tone" {@attach place}>
+	<!-- Sits above its cell, computed from the grid metrics so it needs no DOM measuring. -->
+	<div class="tones" style="--column:{picker.tones.anchor % COLUMNS};--row:{Math.floor(picker.tones.anchor / COLUMNS)}">
 		{#each picker.tones.ids as id, variant (id)}
-			<button
-				type="button"
-				role="option"
-				tabindex="-1"
-				aria-label={emoji[id].name}
-				aria-selected={picker.tones.selected === variant}
-				onclick={(event) => onoutcome(picker.pickTone(variant, event.ctrlKey || event.metaKey))}
-				oncontextmenu={(event) => {
-					event.preventDefault();
-					onoutcome(picker.pickTone(variant, true));
-				}}
-			>
-				<Emoji {id} decorative />
-			</button>
+			<span class={{ selected: picker.tones.selected === variant }}>
+				<Emoji {id} />
+			</span>
 		{/each}
 	</div>
-	<span class="visually-hidden" role="status">{emoji[picker.tones.ids[picker.tones.selected]].name}</span>
 {/if}
 
 <style>
 	.tones {
+		--width: 262px;
 		position: absolute;
-		display: flex;
-		width: min(262px, 100% - 6px);
+		left: clamp(2px, 10px + (var(--column) + 0.5) * (100% - 20px) / 8 - var(--width) / 2, 100% - var(--width) - 4px);
+		top: calc(40px + var(--row) * 42px);
+		display: grid;
+		grid-template-columns: repeat(6, 1fr);
+		grid-auto-rows: 42px;
+		width: var(--width);
 		padding: 4px;
-		border: 1px solid var(--border);
-		border-radius: 8px;
+		border: 1px solid var(--dark-line);
+		border-radius: var(--r-s);
 		background: var(--surface);
 		box-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.6);
+		animation: rise 0.22s var(--ease-out);
 	}
 
-	button {
+	@keyframes rise {
+		from {
+			opacity: 0;
+			translate: 0 6px;
+		}
+	}
+
+	span {
 		display: grid;
-		flex: 1;
 		place-items: center;
-		height: 42px;
-		padding: 0;
 		border: 1px solid transparent;
-		border-radius: 8px;
-		background: none;
+		border-radius: var(--r-s);
 	}
 
-	button[aria-selected='true'] {
+	.selected {
 		border-color: var(--accent);
 		background: var(--selected);
 	}

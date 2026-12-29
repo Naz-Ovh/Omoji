@@ -7,3 +7,4 @@ Product behavior and design do not belong here. They are described, as how thing
 - [Worker prompts: spec, not code](handover-prompts-spec-not-code.md): orchestrator and handover prompts are detailed specs with short examples, never full source.
 - [Manage Trakit actively](trakit-manage-actively.md): move cards to doing or review as work goes, and create missing ones. Changing status needs `task.move`.
 - [Docs describe, never decide](docs-describe-not-decide.md): docs say how things work and are built. They never record decisions, approvals or rejections.
+- [Website design by hand](website-design-by-hand.md): build `docs/website/` yourself, without Impeccable or Sonnet workers, and show facts visually.

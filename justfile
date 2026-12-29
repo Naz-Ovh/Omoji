@@ -110,21 +110,20 @@ check-version:
 clean:
 	rm -rf build dist
 
-# Install the landing page's packages when the lockfile changed.
+# Install the landing page's packages; does nothing when they are up to date.
 [private]
 site-deps:
-	#!/usr/bin/env bash
-	set -euo pipefail
-	if ! cmp -s docs/website/package-lock.json docs/website/node_modules/.omoji-package-lock; then
-		npm --prefix docs/website ci --no-audit --no-fund
-		cp docs/website/package-lock.json docs/website/node_modules/.omoji-package-lock
-	fi
+	pnpm --dir docs/website install --frozen-lockfile
 
 # Run the landing page locally and open it in the browser.
 site: site-deps
-	npm --prefix docs/website run dev -- --open
+	pnpm --dir docs/website dev --open
 
 # Check the landing page and build it into docs/website/build/.
 site-build: site-deps
-	npm --prefix docs/website run check
-	npm --prefix docs/website run build
+	pnpm --dir docs/website check
+	pnpm --dir docs/website build
+
+# Build the landing page and publish it to omoji.naz.ovh with Cloudflare's CLI.
+site-deploy *args: site-build
+	cd docs/website && pnpm dlx cf@1.4.0 deploy ./build {{args}}

@@ -8,20 +8,11 @@
 	const icons = ['🕒', '😀', '👋', '🐻', '🍔', '✈️', '⚽', '💡', '❤️', '🏁'].map(idOf);
 </script>
 
-<div class="tabs" role="tablist" aria-label="Emoji categories">
+<div class="tabs">
 	{#each tabNames as name, tab (name)}
-		<button
-			type="button"
-			role="tab"
-			tabindex="-1"
-			title={name}
-			aria-label={name}
-			aria-selected={picker.tab === tab}
-			aria-controls="demo-grid"
-			onclick={() => picker.setTab(tab)}
-		>
-			<Emoji id={icons[tab]} size={15} decorative />
-		</button>
+		<span class={{ active: picker.tab === tab }}>
+			<Emoji id={icons[tab]} size={15} />
+		</span>
 	{/each}
 </div>
 
@@ -33,22 +24,22 @@
 		margin: 0 10px 8px;
 	}
 
-	button {
+	span {
 		display: grid;
 		place-items: center;
-		padding: 0;
-		border: 0;
-		border-radius: 7px;
-		background: none;
+		border-radius: var(--r-s);
 	}
 
-	button:hover {
-		background: var(--hover);
+	.active {
+		position: relative;
+		background: var(--selected);
 	}
 
-	button[aria-selected='true'] {
-		background:
-			linear-gradient(var(--accent), var(--accent)) bottom / calc(100% - 14px) 2px no-repeat,
-			var(--selected);
+	.active::after {
+		content: '';
+		position: absolute;
+		inset: auto 7px 0;
+		height: 2px;
+		background: var(--accent);
 	}
 </style>

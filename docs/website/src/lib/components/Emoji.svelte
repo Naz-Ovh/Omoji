@@ -1,13 +1,7 @@
 <script lang="ts">
-	import { emoji, tileStyle } from '../emoji/sprite';
+	import { tileStyle } from '../emoji/sprite';
 
-	let { id, size = 26, decorative = false }: { id: number; size?: number; decorative?: boolean } = $props();
+	let { id, size = 26 }: { id: number; size?: number } = $props();
 </script>
 
-<span
-	class="sprite"
-	style="{tileStyle(id)};--size:{size}px"
-	role={decorative ? undefined : 'img'}
-	aria-label={decorative ? undefined : emoji[id].name}
-	aria-hidden={decorative ? 'true' : undefined}
-></span>
+<span class="sprite" style="{tileStyle(id)};--size:{size}px"></span>

@@ -5,15 +5,12 @@
 	let { picker }: { picker: Picker } = $props();
 </script>
 
-<div class="status" role="status">
+<div class="status">
 	{#if picker.pack.length}
-		<!-- The strip keeps the newest items in view when it overflows. -->
 		<span class="pack">
-			<span>
-				{#each picker.pack as id, i (i)}
-					<Emoji {id} size={20} />
-				{/each}
-			</span>
+			{#each picker.pack as id, i (i)}
+				<Emoji {id} size={20} />
+			{/each}
 		</span>
 	{:else}
 		<span class="title">{picker.status.title}</span>
@@ -29,7 +26,7 @@
 		gap: 8px;
 		height: 28px;
 		padding: 0 10px;
-		border-top: 1px solid var(--border);
+		border-top: 1px solid var(--dark-line);
 		background: var(--surface);
 		font-size: 12px;
 		white-space: nowrap;
@@ -42,15 +39,9 @@
 
 	.pack {
 		display: flex;
-		flex-direction: row-reverse;
-		justify-content: flex-end;
+		gap: 4px;
 		min-width: 0;
 		overflow: hidden;
-	}
-
-	.pack > span {
-		display: flex;
-		gap: 4px;
 	}
 
 	.hint {

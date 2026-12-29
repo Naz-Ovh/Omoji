@@ -13,8 +13,6 @@ export interface Emoji {
 }
 
 export const emoji: readonly Emoji[] = build();
-export const baseCount = data.base.length;
-export const totalCount = emoji.length;
 /** Tab order of the app: Frequent first, then the Unicode groups. */
 export const tabNames = ['Frequent', ...data.groups];
 
@@ -52,7 +50,7 @@ export function tileStyle(id: number): string {
 	return position(x, y, data.tile);
 }
 
-/** Custom properties for one of the large tiles used around the headline. */
+/** Custom properties for one of the large floating tiles. */
 export function heroStyle(char: string): string {
 	return position(data.hero.chars.indexOf(char) * data.hero.tile, data.hero.top, data.hero.tile);
 }

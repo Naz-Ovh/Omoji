@@ -1,13 +1,13 @@
 // Renders the demo's emoji into one WebP sprite with the installed Noto Color Emoji font.
 import { writeFileSync } from 'node:fs';
 import { runChrome } from './chrome.mjs';
-import { HERO, SELECTION } from './emoji-selection.mjs';
+import { HERO, SELECTION, TONED } from './emoji-selection.mjs';
 import { GROUPS, parseEmoji } from './unicode.mjs';
 
-const TILE = 52; // 2x the 26px grid emoji
+const TILE = 52;
 const HERO_TILE = 96;
 const COLUMNS = 24;
-const QUALITY = 0.7;
+const QUALITY = 0.62;
 
 const all = parseEmoji();
 const wanted = new Set(SELECTION.map((char) => char.replace(/\uFE0F/gu, '')));
@@ -20,7 +20,7 @@ const records = bases.map((emoji) => ({ ...emoji, group: groups.indexOf(emoji.gr
 const variants = [];
 const data = records.map(({ char, name, keywords, group, tones }) => {
 	const entry = [char, name, keywords, group];
-	if (tones.length === 5) {
+	if (tones.length === 5 && TONED.includes(char)) {
 		entry.push(bases.length + variants.length);
 		variants.push(...tones.map((tone) => [tone.char, tone.name]));
 	}

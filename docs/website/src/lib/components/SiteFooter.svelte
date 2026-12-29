@@ -1,49 +1,42 @@
 <script lang="ts">
-	import icon from '../assets/omoji-icon.svg';
-	import Wordmark from '../brand/Wordmark.svelte';
 	import { latestRelease, repository } from '../links';
 </script>
 
-<footer>
-	<div class="wrap">
-		<span class="brand">
-			<img src={icon} alt="" width="32" height="32" loading="lazy" />
-			<Wordmark height={20} />
-		</span>
-		<nav aria-label="Project">
-			<a href={repository}>GitHub</a>
-			<a href={latestRelease}>Releases</a>
-			<a href="https://odin-lang.org">Written in Odin</a>
-		</nav>
-	</div>
+<footer class="wrap">
+	<p>For Linux on Wayland, amd64. GNOME, KDE, Hyprland, Sway, Niri.</p>
+	<nav aria-label="Project">
+		<a href={latestRelease}>Releases</a>
+		<a href="{repository}#uninstall">Uninstall</a>
+		<a href="https://odin-lang.org">Written in Odin</a>
+	</nav>
 </footer>
 
 <style>
 	footer {
-		padding-block: 32px;
-		border-top: 1px solid var(--line);
-		background: var(--white);
-	}
-
-	.wrap {
+		position: relative;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 18px;
-	}
-
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 9px;
+		gap: 6px 24px;
+		padding-block: 16px;
+		border-top: 1px solid var(--line);
+		color: var(--muted);
+		font-size: 0.8125rem;
 	}
 
 	nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 26px;
-		font-size: 0.9375rem;
-		font-weight: 500;
+		gap: 22px;
+	}
+
+	a {
+		text-decoration: none;
+	}
+
+	a:hover {
+		color: var(--ink);
+		text-decoration: underline;
 	}
 </style>

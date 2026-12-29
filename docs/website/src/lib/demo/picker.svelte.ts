@@ -1,4 +1,4 @@
-// State and behaviour of the demo picker, following src/picker/picker.odin.
+// State and keyboard behaviour of the demo picker, following src/picker/picker.odin.
 import { emoji, tabNames } from '../emoji/sprite';
 import { filterTab, search, type Usage } from './search';
 
@@ -8,18 +8,18 @@ export const PACK_MAX = 16;
 
 export interface KeyInput {
 	key: string;
-	shift: boolean;
-	ctrl: boolean;
+	shift?: boolean;
+	ctrl?: boolean;
 }
 
-/** What the view has to do after an input: nothing, swallow it, insert emoji, or close. */
+/** What happened after an input: nothing, an internal change, a close, or an insert. */
 export type Outcome = { type: 'ignored' } | { type: 'handled' } | { type: 'closed' } | { type: 'insert'; ids: number[] };
 
 const IGNORED: Outcome = { type: 'ignored' };
 const HANDLED: Outcome = { type: 'handled' };
 
 export class Picker {
-	open = $state(true);
+	open = $state(false);
 	query = $state('');
 	tab = $state(1);
 	selected = $state(0);
@@ -38,63 +38,23 @@ export class Picker {
 		return { title: emoji[id].name, hint };
 	});
 
+	/** `usage` is the history of earlier runs; it fills the Frequent tab and breaks search ties. */
+	constructor(usage: Usage = {}) {
+		this.#usage = usage;
+		this.#resetTab();
+	}
+
 	setQuery(query: string) {
 		this.query = query;
 		this.selected = 0;
 		this.tones = null;
 	}
 
-	setTab(tab: number) {
-		this.tab = (tab + tabNames.length) % tabNames.length;
-		this.setQuery('');
-	}
-
-	select(index: number) {
-		if (index >= 0 && index < this.results.length) this.selected = index;
-	}
-
-	/** Inserts the staged pack, or the emoji at `index` when nothing is staged. */
-	activate(index: number): Outcome {
-		this.select(index);
-		const id = this.results[index];
-		if (this.pack.length) return this.#insert([...this.pack]);
-		return id === undefined ? IGNORED : this.#insert([id]);
-	}
-
-	stage(index: number): Outcome {
-		this.select(index);
-		const id = this.results[index];
-		if (id === undefined) return IGNORED;
-		this.#push(id);
-		return HANDLED;
-	}
-
-	openTones(index: number): boolean {
-		this.select(index);
-		const ids = emoji[this.results[index]]?.tones;
-		if (!ids?.length) return false;
-		this.tones = { ids, anchor: index, selected: Math.max(0, ids.indexOf(this.results[index])) };
-		return true;
-	}
-
-	pickTone(variant: number, stage: boolean): Outcome {
-		const id = this.tones?.ids[variant];
-		this.tones = null;
-		if (id === undefined) return IGNORED;
-		if (stage) {
-			this.#push(id);
-			return HANDLED;
-		}
-		if (!this.pack.length) return this.#insert([id]);
-		this.#push(id);
-		return this.#insert([...this.pack]);
-	}
-
 	/** Starts a fresh run, as launching the app again would: only usage history survives. */
 	reopen() {
 		this.open = true;
 		this.pack = [];
-		this.tab = Object.keys(this.#usage).length ? 0 : 1;
+		this.#resetTab();
 		this.setQuery('');
 	}
 
@@ -104,22 +64,64 @@ export class Picker {
 			case 'Escape':
 				return this.#escape();
 			case 'Tab':
-				this.setTab(this.tab + (input.shift ? -1 : 1));
+				this.#setTab(this.tab + (input.shift ? -1 : 1));
 				return HANDLED;
 			case 'Backspace':
 				if (this.query || !this.pack.length) return IGNORED;
 				this.pack.pop();
 				return HANDLED;
 			case 'Enter':
-				if (input.ctrl) return this.stage(this.selected);
+				if (input.ctrl) return this.#stage();
 				if (input.shift) {
-					this.openTones(this.selected);
+					this.#openTones();
 					return HANDLED;
 				}
-				return this.activate(this.selected);
+				return this.#activate();
 			default:
 				return this.#move(input.key);
 		}
+	}
+
+	#resetTab() {
+		this.tab = Object.keys(this.#usage).length ? 0 : 1;
+	}
+
+	#setTab(tab: number) {
+		this.tab = (tab + tabNames.length) % tabNames.length;
+		this.setQuery('');
+	}
+
+	/** Inserts the staged pack, or the selected emoji when nothing is staged. */
+	#activate(): Outcome {
+		if (this.pack.length) return this.#insert([...this.pack]);
+		const id = this.results[this.selected];
+		return id === undefined ? IGNORED : this.#insert([id]);
+	}
+
+	#stage(): Outcome {
+		const id = this.results[this.selected];
+		if (id === undefined) return IGNORED;
+		this.#push(id);
+		return HANDLED;
+	}
+
+	#openTones() {
+		const ids = emoji[this.results[this.selected]]?.tones;
+		if (!ids?.length) return;
+		this.tones = { ids, anchor: this.selected, selected: Math.max(0, ids.indexOf(this.results[this.selected])) };
+	}
+
+	#pickTone(stage: boolean): Outcome {
+		const id = this.tones?.ids[this.tones.selected];
+		this.tones = null;
+		if (id === undefined) return IGNORED;
+		if (stage) {
+			this.#push(id);
+			return HANDLED;
+		}
+		if (!this.pack.length) return this.#insert([id]);
+		this.#push(id);
+		return this.#insert([...this.pack]);
 	}
 
 	#move(key: string): Outcome {
@@ -139,7 +141,7 @@ export class Picker {
 		return HANDLED;
 	}
 
-	#handleToneKey({ key, ctrl }: KeyInput): Outcome {
+	#handleToneKey({ key, ctrl = false }: KeyInput): Outcome {
 		const tones = this.tones!;
 		const last = tones.ids.length - 1;
 		if (key === 'Escape') this.tones = null;
@@ -147,7 +149,7 @@ export class Picker {
 		else if (key === 'ArrowRight') tones.selected = Math.min(last, tones.selected + 1);
 		else if (key === 'Home') tones.selected = 0;
 		else if (key === 'End') tones.selected = last;
-		else if (key === 'Enter') return this.pickTone(tones.selected, ctrl);
+		else if (key === 'Enter') return this.#pickTone(ctrl);
 		else if (key !== 'Tab') return IGNORED;
 		return HANDLED;
 	}

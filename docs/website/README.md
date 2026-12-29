@@ -1,31 +1,33 @@
 # omoji website
 
-The landing page for omoji: SvelteKit, fully prerendered, hosted as static files.
+The landing page for omoji: SvelteKit, fully prerendered, published at [omoji.naz.ovh](https://omoji.naz.ovh).
 
 ## Develop
 
 From the repository root, `just site` starts the local server and `just site-build` checks and builds. The same steps by hand:
 
 ```sh
-npm install
-npm run dev      # local server
-npm run check    # type and Svelte checks
-npm run build    # static site in build/
-npm run preview  # serve the build
+pnpm install
+pnpm run dev     # local server
+pnpm run check   # type and Svelte checks
+pnpm run build   # static site in build/
+pnpm run preview # serve the build
 ```
 
-## Cloudflare Pages
+## Publish
 
-| Setting | Value |
-| :--- | :--- |
-| Root directory | `docs/website` |
-| Build command | `npm run build` |
-| Build output directory | `build` |
-| Environment variable (optional) | `PUBLIC_SITE_URL`, the deployed origin |
+From the repository root:
 
-`PUBLIC_SITE_URL` adds the canonical link and the absolute `og:image` URL. Without it those tags are left out.
-`.node-version` pins the Node.js version for the Pages build.
+```sh
+just site-deploy --dry-run  # build and check without publishing
+just site-deploy            # build and publish to https://omoji.naz.ovh
+```
 
+This runs Cloudflare's `cf` CLI through `pnpm dlx`. Sign in once with `pnpm dlx cf auth login`.
+If your login has several accounts, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns `naz.ovh`.
+
+`cloudflare.config.ts` sets the name, domain and 404 handling. The site is an assets-only Worker, so no server code runs.
+The search and social tags are in `src/lib/components/Seo.svelte`. The domain is set in `src/lib/links.ts`, `cloudflare.config.ts`, `static/robots.txt` and `static/sitemap.xml`.
 Response headers are in `static/_headers`. The 404 page is prerendered from `src/routes/404`.
 
 ## Generated assets
@@ -33,14 +35,26 @@ Response headers are in `static/_headers`. The 404 page is prerendered from `src
 Both scripts need `google-chrome` (override with `CHROME=`). Their output is committed, so the build does not.
 
 ```sh
-npm run emoji  # src/lib/emoji/sprite.webp and data.json, from ../../data/unicode
-npm run og     # static/og.png, from ../brand
+pnpm run emoji # src/lib/emoji/sprite.webp and data.json, from ../../data/unicode
+pnpm run og    # static/share.png and static/apple-touch-icon.png, from ../brand
 ```
 
-`npm run emoji` also needs the Noto Color Emoji font installed.
-Choose the demo's emoji in `scripts/emoji-selection.mjs`.
+`pnpm run emoji` also needs the Noto Color Emoji font installed.
+Choose the demo's emoji in `scripts/emoji-selection.mjs`, and run `pnpm run emoji` afterwards.
 
-## The demo
+## The page
+
+The first screen has the headline and install command on the left and a self-playing demo on the right.
+`src/lib/features/` follows with four tiles: launch time, keyboard, emoji and desktop setup.
+
+- `src/lib/downloads.ts` asks the GitHub API for the newest release when the page loads and keeps the answer for 15 minutes. New releases need no website change, as long as the file name endings stay the same.
+- `LaunchTile.svelte` repeats the Performance table of the repository README; update both together.
+- `SetupTile.svelte` quotes the output of `omoji setup` from `src/setup/setup_linux.odin`.
+- `shortcuts.ts` holds the keyboard layout and the shortcuts it lights up.
+
+`src/lib/stage/scenes.ts` holds the demo's script as data, and `director.svelte.ts` plays it.
+Under reduced motion the demo stays on its first frame, which is also what the prerendered HTML shows.
+A scene may only use emoji listed in `scripts/emoji-selection.mjs`; skin tones exist only for those in `TONED`.
 
 `src/lib/demo/picker.svelte.ts` and `search.ts` mirror `src/picker/picker.odin` and `src/emoji/search.odin`.
 Update them when the app's behaviour changes.
