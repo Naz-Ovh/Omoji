@@ -7,6 +7,7 @@ odinfmt := env("ODINFMT", "odinfmt")
 # patchelf drops libm, which the Odin linker always adds; set PATCHELF when it is not on PATH.
 patchelf := env("PATCHELF", "patchelf")
 vet_flags := "-vet -vet-style -vet-semicolon -vet-tabs -vet-using-param -vet-nil-deref -vet-uninitialized -vet-atomic-access -disallow-do -warnings-as-errors"
+collections := "-collection:onaz=vendors/onaz/lib"
 
 # List available recipes.
 default:
@@ -14,15 +15,15 @@ default:
 
 # Regenerate src/emoji/table_gen.odin from data/unicode/.
 gen:
-	odin run tools/gen_emoji -- data/unicode src/emoji/table_gen.odin
+	odin run tools/gen_emoji {{collections}} -- data/unicode src/emoji/table_gen.odin
 
 # Run the strict vet gate on the main package and every package below it.
 check:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	odin check {{src}} {{vet_flags}}
+	odin check {{src}} {{collections}} {{vet_flags}}
 	for pkg in $( { find {{src}} -mindepth 2 -name '*.odin' -printf '%h\n'; find tools -name '*.odin' -printf '%h\n' 2>/dev/null || true; } | sort -u); do
-		odin check "$pkg" -no-entry-point {{vet_flags}}
+		odin check "$pkg" -no-entry-point {{collections}} {{vet_flags}}
 	done
 
 # Run every package's @(test) procedures; a leak or bad free fails the test.
@@ -30,7 +31,7 @@ test:
 	#!/usr/bin/env bash
 	set -euo pipefail
 	for pkg in $(find {{src}} -name '*_test.odin' -printf '%h\n' | sort -u); do
-		odin test "$pkg" -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true {{vet_flags}}
+		odin test "$pkg" -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true {{collections}} {{vet_flags}}
 	done
 
 # Format all Odin sources in place using odinfmt.json.
@@ -40,12 +41,12 @@ fmt:
 # Build a debug binary with tracking allocator support.
 build:
 	mkdir -p build
-	odin build {{src}} -out:build/{{bin}} -debug {{vet_flags}}
+	odin build {{src}} -out:build/{{bin}} -debug {{collections}} {{vet_flags}}
 
 # Build a minimal-footprint release binary.
 release:
 	mkdir -p build
-	odin build {{src}} -out:build/{{bin}} -o:speed -lto:thin -min-link-libs {{vet_flags}}
+	odin build {{src}} -out:build/{{bin}} -o:speed -lto:thin -min-link-libs -extra-linker-flags:"-Wl,--gc-sections,-s" {{collections}} {{vet_flags}}
 	{{just_executable()}} unlink-libm build/{{bin}}
 
 # Remove libm from a binary's library list; refuse when the binary calls libm.
@@ -66,12 +67,25 @@ run *args: build
 size: release
 	ls -lh build/{{bin}}
 
-# Build the release binary and copy it to ~/.local/bin.
+# Build the release binary, install it to ~/.local/bin, and run `omoji setup`.
 install: release
 	mkdir -p ~/.local/bin
 	install -m 0755 build/{{bin}} ~/.local/bin/{{bin}}
+	~/.local/bin/{{bin}} setup
 	@echo "installed ~/.local/bin/{{bin}}"
 
-# Remove build artifacts.
+# Register or update the desktop shortcut via `omoji setup` (default: Super+E).
+shortcut binding="<Super>e":
+	if [ -x ~/.local/bin/{{bin}} ]; then ~/.local/bin/{{bin}} setup --binding "{{binding}}"; else ./build/{{bin}} setup --binding "{{binding}}"; fi
+
+# Remove the desktop shortcut via `omoji setup --remove`.
+shortcut-remove:
+	if [ -x ~/.local/bin/{{bin}} ]; then ~/.local/bin/{{bin}} setup --remove; else ./build/{{bin}} setup --remove; fi
+
+# Build Linux packages and installers into dist/ using onaz:pack.
+package: release
+	odin run tools/pack_omoji {{collections}} -- build/{{bin}} dist
+
+# Remove build and packaging artifacts.
 clean:
-	rm -rf build
+	rm -rf build dist

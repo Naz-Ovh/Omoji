@@ -37,9 +37,9 @@ The first frame is the budget that matters most. Steps, in order:
 
 | Step | Work | Notes |
 | --- | --- | --- |
-| 1 | Connect to Wayland, bind globals | Pure-Odin wire client, no libwayland |
+| 1 | Connect to Wayland, bind globals | Pure-Odin wire client via `onaz:platform/linux/wayland`, no libwayland |
 | 2 | Take the lock, read usage file | Usage gives the "Frequent" row |
-| 3 | Resolve font paths | From the font path cache; fontconfig only on a miss |
+| 3 | Resolve font paths | `onaz:gfx/text` lazy `core:dynlib` loader; add font path cache fast path if `FcFontSort` pushes startup over budget |
 | 4 | Create the surface, send the first commit | Layer shell, or `xdg_toplevel` on GNOME |
 | 5 | Decode visible emoji while waiting for `configure` | Waiting costs no CPU, so decode fills the gap |
 | 6 | Draw and commit the first frame | All visible cells ready |
@@ -50,16 +50,17 @@ The first frame is the budget that matters most. Steps, in order:
 
 ## 4. Rendering & Text
 
-- **Pixels:** pure CPU drawing into a `wl_shm` ARGB8888 buffer, double-buffered, as in opaste. No GPU, no toolkit.
-- **Text and emoji:** fontconfig, HarfBuzz and FreeType, loaded with `core:dynlib`. HarfBuzz is needed for multi-codepoint emoji: ZWJ sequences, flags, keycaps and skin tones.
+- **Pixels & Damage:** pure CPU drawing via `onaz:gfx/canvas` into double-buffered `wl_shm` ARGB8888 buffers. We call only the drawing, blit, clip, and bounded `Damage` procs we need so Odin strips unused canvas features (paths, gradients, shadows, transforms).
+- **Text and emoji:** `onaz:gfx/text` loads fontconfig, HarfBuzz, and FreeType lazily with `core:dynlib`. It handles `FT_LOAD_COLOR` / `FT_PIXEL_MODE_BGRA` and multi-codepoint emoji sequences (ZWJ, flags, keycaps, skin tones).
 - **Emoji tile cache:** each emoji is decoded once per session, scaled to the cell size with an area filter, and stored premultiplied in the arena. Later draws are plain copies.
 - **Damage:** every redraw reports only the changed rectangles with `wl_surface.damage_buffer`. Moving the selection repaints the old and new cell.
 - **HiDPI:** `wp_fractional_scale_v1` with `wp_viewporter`; tiles are cached at the device-pixel size.
 - **No animation:** scrolling snaps by row and the caret does not blink.
+- **Minimal Onaz footprint:** import only the specific `onaz:` packages and procedures `omoji` needs so Odin's dead-code elimination keeps the binary and RSS small. Do not use `onaz:ui`'s retained tree, `onaz:ui/app`'s runner, or any timers/animations.
 
 ## 5. GUI Components
 
-Reusable widgets live in `src/ui/`, one file per component. They know nothing about emoji or Wayland and import only `render`, `text` and `core:`.
+Reusable widgets live in `src/ui/`, one file per component. They know nothing about emoji or Wayland and import only `onaz:gfx/canvas`, `onaz:gfx/text`, and `core:`. Keeping `src/ui/` as thin standalone components avoids `onaz:ui`'s retained tree, display list, motion, and timer machinery, guaranteeing strict damage-rect-only redraws and 0% idle CPU.
 
 Every component has the same shape:
 
@@ -68,7 +69,7 @@ Grid :: struct { /* zero value is a valid, empty grid */ }
 
 grid_layout :: proc(g: ^Grid, bounds: Rect, cell: Size, count: int)
 grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect)
-grid_draw   :: proc(g: ^Grid, c: ^render.Canvas, theme: ^Theme, draw_cell: Grid_Cell_Proc, user: rawptr)
+grid_draw   :: proc(g: ^Grid, c: ^canvas.Canvas, theme: ^Theme, draw_cell: Grid_Cell_Proc, user: rawptr)
 ```
 
 - **Layout** stores the rectangle and derives sizes. It does no drawing.
@@ -100,7 +101,7 @@ grid_draw   :: proc(g: ^Grid, c: ^render.Canvas, theme: ^Theme, draw_cell: Grid_
 | --- | --- |
 | `$XDG_STATE_HOME/omoji/usage` | Recent and frequent emoji: index, count, last-used time. Small binary, written atomically after a pick. |
 | `$XDG_CACHE_HOME/omoji/fonts` | Font path cache (section 3). |
-| `$XDG_CONFIG_HOME/omoji/config` | Default skin tone, grid size, theme. Optional; defaults apply when missing. |
+| `$XDG_CONFIG_HOME/omoji/config` | Default skin tone, grid size, theme. Optional TOML parsed with `onaz:encoding/toml` (`unmarshal` only); defaults apply when missing. |
 
 ## 8. Keyboard Model
 
@@ -117,13 +118,9 @@ grid_draw   :: proc(g: ^Grid, c: ^render.Canvas, theme: ^Theme, draw_cell: Grid_
 
 ```
 src/
-├── main.odin          # CLI entry: run the picker, --version, --help
-├── wayland/           # Wire-protocol client (ported from opaste)
-├── xkb/               # Keymaps and key translation (ported)
-├── text/              # Font matching, shaping, glyph raster (ported + font path cache)
-├── render/            # Canvas, blit, shapes, damage rectangles (ported + damage)
-├── gui/               # Window, buffers, input, clipboard serving (ported, trimmed)
-├── ui/                # Reusable components (section 5)
+├── main.odin          # CLI entry: --version, --help via onaz:clio zero-alloc parsing
+├── gui/               # Thin Wayland host over onaz:platform/linux/wayland and onaz:platform/linux/xkb
+├── ui/                # Reusable components over onaz:gfx/canvas and onaz:gfx/text (section 5)
 ├── emoji/             # Generated table, search, font coverage
 ├── usage/             # Recent/frequent store
 ├── trace/             # Per-phase timing, enabled with OMOJI_TRACE=1
@@ -132,19 +129,24 @@ tools/
 └── gen_emoji/         # Builds src/emoji/table_gen.odin from data/unicode/
 data/
 └── unicode/           # emoji-test.txt and CLDR annotations, versioned
+vendors/
+└── onaz/              # Onaz v0.1.0 submodule (-collection:onaz=vendors/onaz/lib)
 ```
+
+`src/gui/` wraps `onaz:platform/linux/wayland` and `onaz:platform/linux/xkb` directly instead of `onaz:platform`: it owns the surface, `wl_shm` double-buffers, `wlr-layer-shell` / `xdg_toplevel`, `wp_fractional_scale_v1` + `wp_viewporter`, `wl_surface.damage_buffer`, single-window `flock`/Unix-socket, and clipboard serving until `WL_DATA_SOURCE_EVENT_CANCELLED`. In `v0.1.0`, `onaz:platform` lacks `wlr-layer-shell` and swallows `WL_DATA_SOURCE_EVENT_CANCELLED` instead of surfacing it to exit the serving process.
 
 ## 10. Dependencies
 
 - **Build:** Odin `dev-2026-12`+, `just`, `lefthook`.
+- **Library:** `vendors/onaz` (`v0.1.0` git submodule, collection `onaz:`). Used minimally: `platform/linux/wayland`, `platform/linux/xkb`, `gfx/canvas`, `gfx/text`, `clio`, `encoding/toml`, and optionally `text/unicode_norm` / `pack/linux`.
 - **Runtime, loaded on start:** `libxkbcommon.so.0`, `libfontconfig.so.1`, `libfreetype.so.6`, `libharfbuzz.so.0`. All ship with GNOME and KDE.
 - **Fonts:** any color emoji font; Noto Color Emoji is the common default.
 
 ## 11. Phased Roadmap
 
-1. **Phase 1 — Port & first frame:** port `wayland`, `xkb`, `text`, `render`, `gui` from opaste with their tests; add `trace`; open a window and draw one screen of emoji; print per-step timings.
-2. **Phase 2 — Emoji data & search:** generator, table, search ranking, font coverage filter.
-3. **Phase 3 — Components:** `src/ui` components and theme; damage-rectangle redraws.
+1. **Phase 1 — Onaz wiring & first frame:** build thin `src/gui/` on `onaz:platform/linux/wayland` + `onaz:platform/linux/xkb`, draw with `onaz:gfx/canvas` + `onaz:gfx/text`, parse CLI flags with `onaz:clio`, add `src/trace/` (`OMOJI_TRACE=1`), open a window and draw one screen of emoji, and measure per-step timings and binary size.
+2. **Phase 2 — Emoji data & search:** generator, table, search ranking, font coverage filter (optional `onaz:text/unicode_norm` for accented keywords).
+3. **Phase 3 — Components:** `src/ui` components and theme over `onaz:gfx/canvas` + `onaz:gfx/text`; damage-rectangle redraws.
 4. **Phase 4 — Picker:** compose the picker; keyboard model; copy and serve; single-window toggle.
-5. **Phase 5 — Usage & settings:** frequent row, skin-tone default, config file, font path cache.
-6. **Phase 6 — Release:** GNOME shortcut setup, install script, CI release build, budget checks against opaste.
+5. **Phase 5 — Usage & settings:** frequent row, skin-tone default, TOML config file via `onaz:encoding/toml`, font path cache if needed to hold ≤ 20 ms.
+6. **Phase 6 — Release:** GNOME shortcut setup, install script (optional `onaz:pack/linux` distro packages), CI release build, budget checks against opaste.

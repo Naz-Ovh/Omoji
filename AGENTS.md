@@ -1,5 +1,9 @@
 # Agent Rules
 
+
+For the Onaz Library docs use this - https://onaz.naz.ovh/llms.txt. you can keep local cached copy, and after a certain time, make sure you upgrade in a cycle. go for docs first, if from docs, something is not working, then go for then codebase exploring.
+
+
 ## Important Rules — Must Follow
 
 - **Coding Style:** Avoid unnecessary complexity. Never take the short, easy path over a proper implementation. Avoid tricks; implement things properly using structural abstractions rather than random helper functions.
@@ -26,7 +30,7 @@ omoji is judged by speed and CPU cost. Every change must keep these, measured on
 # Reusable GUI components - Must follow
 
 - **One component, one file** in `src/ui/` (`search_field.odin`, `grid.odin`, `tab_bar.odin`, …). Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-gui-components).
-- **Components know nothing about emoji or Wayland.** `src/ui` imports only `render`, `text` and `core:`. The emoji meaning lives in `src/picker`, which composes components.
+- **Components know nothing about emoji or Wayland.** `src/ui` imports only `onaz:gfx/canvas`, `onaz:gfx/text` and `core:`. The emoji meaning lives in `src/picker`, which composes components.
 - **Same shape for every component:** a state struct whose zero value is valid, plus `<name>_layout`, `<name>_handle` (returns an action and a damage rectangle) and `<name>_draw` (draws only inside its rectangle and the canvas clip).
 - **No callbacks or vtables between components.** The parent reads returned actions and decides; per-cell drawing uses a plain `proc` parameter.
 - **A component is reusable when it can be copied into another project** (opaste, for example) with only its imports.
@@ -42,6 +46,6 @@ omoji is judged by speed and CPU cost. Every change must keep these, measured on
 - **Mandatory Vet & Test Gate:** Every change must pass `just check` (`odin check` on `src` and on every package below it with `-no-entry-point`, flags `-vet -vet-style -vet-semicolon -vet-tabs -vet-using-param -vet-nil-deref -vet-uninitialized -vet-atomic-access -disallow-do -warnings-as-errors`) and `just test` (`odin test` on every package that has a `*_test.odin` file, same flags plus `-define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true`). The lefthook pre-commit hook enforces both. Release builds use `-o:speed -lto:thin -min-link-libs`.
 - **Minimal Dependencies & Strict C FFI:** Prefer `core:` (`core:sys/linux`), `base:`, and lean `vendor:`; never add GTK/Qt/Electron/X11. Isolate `foreign` bindings in dedicated files, convert `cstring`/`[^]T` to Odin `string`/`[]T` at the boundary, prefer `proc "contextless"` callbacks.
 - **Verify Local Stdlib & Stay Flat:** Never guess `core:`/`vendor:` signatures—check `/usr/local/Odin/core/` and `/usr/local/Odin/vendor/`. Keep packages flat and single-purpose; implement strictly what the plan specifies without speculative abstractions.
-- **Ported Code:** `wayland`, `xkb`, `text`, `render` and parts of `gui` start as copies from opaste (`/mnt/Projects/project/personal/clipboard-manager/src/`). Port with their tests, then change them here; do not link the two repos.
+- **Onaz Library (Minimal Footprint):** Use `vendors/onaz` (`-collection:onaz=vendors/onaz/lib`) for `platform/linux/wayland`, `platform/linux/xkb`, `gfx/canvas`, `gfx/text`, `clio`, and `encoding/toml`. Call only the specific procedures needed so Odin dead-strips unused library code. Keep `src/gui/` thin over `onaz:platform/linux/wayland` + `xkb` (for `wlr-layer-shell` and clipboard-cancel exit).
 
 > **Detailed Reference:** Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for system design, [`.agents/docs/ODIN_RULES.md`](.agents/docs/ODIN_RULES.md) on any confusion or major decisions, and [`.agents/docs/ODIN_PATTERNS.md`](.agents/docs/ODIN_PATTERNS.md) for 20 hard-scenario standards. Run `just check` and `just test` as the verification gate.
