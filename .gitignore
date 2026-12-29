@@ -16,6 +16,10 @@
 *.tar.zst
 *.run
 
+# Installed agent skills (regeneratable from skills-lock.json)
+/.agents/skills/
+/.claude/skills/
+
 # Compiler & debugger artifacts
 *.o
 *.obj
