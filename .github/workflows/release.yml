@@ -1,0 +1,160 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate tag and detect pre-release
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          re='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-(alpha|beta|pre|canary)(\.[0-9A-Za-z-]+)?)?$'
+          if ! [[ "$tag" =~ $re ]]; then
+            printf 'error: tag %q is not a valid SemVer tag (expected vMAJOR.MINOR.PATCH[-(alpha|beta|pre|canary)[.<id>]])\n' "$tag" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          prerelease="false"
+          if [ -n "${BASH_REMATCH[4]:-}" ]; then
+            prerelease="true"
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          printf 'prerelease=%s\n' "$prerelease" >> "$GITHUB_OUTPUT"
+          printf 'Tag %s -> version=%s prerelease=%s\n' "$tag" "$version" "$prerelease"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      # ONAZ_TOKEN is only required if Naz-Ovh/odin-onaz is a private repository.
+      - name: Checkout vendors/onaz submodule
+        env:
+          ONAZ_TOKEN: ${{ secrets.ONAZ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${ONAZ_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${ONAZ_TOKEN}@github.com/".insteadOf "git@github.com:"
+          else
+            git config --global url."https://github.com/".insteadOf "git@github.com:"
+          fi
+          git submodule update --init --recursive
+
+      - name: Verify VERSION matches tag
+        run: ./scripts/check-version.sh --match-tag "$GITHUB_REF_NAME"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install system tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            zstd curl tar patchelf clang-20 lld-20 dpkg \
+            fontconfig libfontconfig1 libfreetype6 libharfbuzz0b libxkbcommon0
+          # ThinLTO needs the LLVM major version used by this Odin release.
+          printf '%s\n' /usr/lib/llvm-20/bin >> "$GITHUB_PATH"
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      # Pinned to the Odin release that Omoji is developed with. Newer releases can change core APIs.
+      - name: Install Odin
+        env:
+          ODIN_VERSION: dev-2026-12
+          ODIN_SHA256: ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/odin.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/odin-lang/Odin/releases/download/${ODIN_VERSION}/odin-linux-amd64-${ODIN_VERSION}.tar.gz"
+          printf '%s  %s\n' "$ODIN_SHA256" "$archive" | sha256sum --check -
+          mkdir -p "$HOME/odin"
+          tar -xzf "$archive" --strip-components=1 -C "$HOME/odin"
+          echo "$HOME/odin" >> "$GITHUB_PATH"
+          "$HOME/odin/odin" version
+
+      - name: Gate (check, test)
+        run: |
+          just check
+          just test
+
+      - name: Build release binary and packages
+        env:
+          OMOJI_VERSION: ${{ steps.tag.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          just package
+          got="$(./build/omoji --version)"
+          expected="omoji ${OMOJI_VERSION}"
+          if [ "$got" != "$expected" ]; then
+            printf 'error: expected version %q, got %q\n' "$expected" "$got" >&2
+            exit 1
+          fi
+          ldd build/omoji
+
+      - name: Stage release assets and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/release
+          cp build/omoji build/release/omoji-linux-amd64
+          cp \
+            dist/omoji_*.deb \
+            dist/omoji-*.rpm \
+            dist/omoji-*.pkg.tar.zst \
+            dist/omoji-*.tar.zst \
+            dist/omoji-*.run \
+            dist/install.sh \
+            dist/linux-manifest.json \
+            build/release/
+          (
+            cd build/release
+            sha256sum \
+              omoji-linux-amd64 \
+              omoji_*.deb \
+              omoji-*.rpm \
+              omoji-*.pkg.tar.zst \
+              omoji-*.tar.zst \
+              omoji-*.run \
+              install.sh \
+              linux-manifest.json \
+              > SHA256SUMS.txt
+          )
+          ls -lh build/release/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            release create "$GITHUB_REF_NAME"
+            --title "Omoji $GITHUB_REF_NAME"
+            --notes-file "docs/changelog/${VERSION}.md"
+          )
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}" build/release/*

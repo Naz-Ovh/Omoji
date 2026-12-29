@@ -6,7 +6,19 @@ import "core:strings"
 import "onaz:pack"
 import pcore "onaz:pack/core"
 
-APP_VERSION :: "0.1.0"
+@(private)
+RAW_VERSION_FILE :: #load("../../VERSION", string)
+
+@(private)
+resolve_version :: proc() -> string {
+	if val, ok := os.lookup_env("OMOJI_VERSION", context.temp_allocator); ok {
+		trimmed := strings.trim_space(val)
+		if len(trimmed) > 0 {
+			return trimmed
+		}
+	}
+	return strings.trim_space(RAW_VERSION_FILE)
+}
 
 TARBALL_INSTALL_SH :: `#!/bin/sh
 set -e
@@ -75,10 +87,11 @@ run_pack :: proc() -> int {
 	rpm_requires := [?]string{"libxkbcommon", "freetype", "harfbuzz", "fontconfig"}
 	pacman_depends := [?]string{"libxkbcommon", "freetype2", "harfbuzz", "fontconfig"}
 
+	app_ver := resolve_version()
 	cfg := pack.Config{
 		name         = "omoji",
 		id           = "omoji",
-		version      = APP_VERSION,
+		version      = app_ver,
 		release      = 1,
 		summary      = "Fast keyboard-driven Wayland emoji picker",
 		description  = "Keyboard-first Wayland emoji picker written in Odin with no background daemon, <= 20 ms first frame, and 0% idle CPU.",
@@ -127,7 +140,7 @@ run_pack :: proc() -> int {
 
 	for art in report.artifacts {
 		res := art.result
-		top_ver := fmt.tprintf("%s-%s", APP_VERSION, res.build_id)
+		top_ver := fmt.tprintf("%s-%s", app_ver, res.build_id)
 		sha := res.sha256
 		if art.label == "deb" {
 			new_sha, new_size, ok := inject_deb_scripts(res.path)

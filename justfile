@@ -97,6 +97,10 @@ shortcut-remove:
 package: release
 	odin run tools/pack_omoji {{collections}} -- build/{{bin}} dist
 
+# Verify VERSION is valid SemVer, has a changelog, and is >= highest git tag.
+check-version:
+	./scripts/check-version.sh
+
 # Remove build and packaging artifacts.
 clean:
 	rm -rf build dist

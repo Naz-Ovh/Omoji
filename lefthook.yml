@@ -11,9 +11,17 @@ pre-commit:
     - name: odin-test
       run: just test
 
+    - name: check-version
+      run: ./scripts/check-version.sh
+
     # Snapshot the Trakit board (deterministic JSONL) into git with every commit.
     - name: trakit-snapshot
       skip:
         - merge
         - rebase
       run: trakit export -p OMOJI && git add .agents/trakit
+
+pre-push:
+  jobs:
+    - name: check-version
+      run: ./scripts/check-version.sh

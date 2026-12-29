@@ -8,7 +8,18 @@ import clio "onaz:clio"
 import "picker"
 import "setup"
 
-APP_VERSION :: "0.1.0"
+@(private)
+CONFIG_VERSION :: #config(OMOJI_VERSION, "")
+@(private)
+RAW_VERSION_FILE :: #load("../VERSION", string)
+
+@(private)
+app_version :: proc() -> string {
+	if len(CONFIG_VERSION) > 0 {
+		return strings.trim_space(CONFIG_VERSION)
+	}
+	return strings.trim_space(RAW_VERSION_FILE)
+}
 
 // run_app parses CLI flags with zero heap allocations and dispatches subcommands.
 @(private)
@@ -54,7 +65,7 @@ run_app :: proc() -> int {
 	}
 	cmd := clio.Command{
 		name        = "omoji",
-		version     = APP_VERSION,
+		version     = app_version(),
 		about       = "Fast Wayland emoji picker",
 		subcommands = subcommands[:],
 	}
