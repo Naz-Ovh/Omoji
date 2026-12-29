@@ -347,3 +347,88 @@ test_pack_staging_pop_clear_and_commit :: proc(t: ^testing.T) {
 	esc_close := picker_handle_event(&p, ui.Key_Event{key = .Escape})
 	testing.expect_value(t, esc_close.kind, Picker_Action_Kind.Close)
 }
+
+@(test)
+test_cross_group_boundary_switching :: proc(t: ^testing.T) {
+	p: Picker
+	init_test_picker(&p)
+	defer picker_destroy_state(&p)
+
+	// Starts in Smileys (frequent is empty).
+	testing.expect_value(t, p.active_group, emoji.Group.Smileys)
+
+	// Jump to last row col 2 and press Down -> advances to People, row 0 col 2.
+	cols := p.grid.cols
+	last_row_start := ((len(p.filtered) - 1) / cols) * cols
+	target_col := min(2, len(p.filtered) - 1 - last_row_start)
+	ui.grid_select(&p.grid, last_row_start + target_col)
+
+	down_act := picker_handle_event(&p, ui.Key_Event{key = .Down})
+	testing.expect_value(t, down_act.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.active_group, emoji.Group.People)
+	testing.expect_value(t, p.grid.selected, min(target_col, len(p.filtered) - 1))
+
+	// Pressing Up from row 0 switches back to Smileys on the last row preserving column.
+	up_act := picker_handle_event(&p, ui.Key_Event{key = .Up})
+	testing.expect_value(t, up_act.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.active_group, emoji.Group.Smileys)
+	expected_back := min(last_row_start + target_col, len(p.filtered) - 1)
+	testing.expect_value(t, p.grid.selected, expected_back)
+
+	// Pressing Right on the very last item advances to People at index 0.
+	ui.grid_select(&p.grid, len(p.filtered) - 1)
+	right_act := picker_handle_event(&p, ui.Key_Event{key = .Right})
+	testing.expect_value(t, right_act.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.active_group, emoji.Group.People)
+	testing.expect_value(t, p.grid.selected, 0)
+
+	// Pressing Left at index 0 goes back to Smileys at the last item.
+	left_act := picker_handle_event(&p, ui.Key_Event{key = .Left})
+	testing.expect_value(t, left_act.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.active_group, emoji.Group.Smileys)
+	testing.expect_value(t, p.grid.selected, len(p.filtered) - 1)
+
+	// Active search query blocks cross-group boundary switching.
+	_ = picker_handle_event(&p, ui.Text_Event{text = "grinning"})
+	blocked := picker_handle_event(&p, ui.Key_Event{key = .Up})
+	testing.expect_value(t, blocked.kind, Picker_Action_Kind.None)
+	testing.expect_value(t, ui.search_field_text(&p.search), "grinning")
+}
+
+@(test)
+test_quick_pick_and_favorites :: proc(t: ^testing.T) {
+	p: Picker
+	favs := [?]string{"🔥", "👍"}
+	cfg := usage.default_config()
+	cfg.favorites = favs[:]
+	picker_init_state(&p, cfg, context.allocator)
+	defer picker_destroy_state(&p)
+	picker_refresh_usage(&p)
+	picker_refilter(&p)
+	w, h := picker_logical_size(cfg)
+	picker_layout(&p, w, h, 1000)
+
+	testing.expect_value(t, p.active_group, emoji.Group.Frequent)
+	testing.expect_value(t, len(p.filtered), 2)
+	testing.expect_value(t, emoji.seq(p.filtered[0]), "🔥")
+	testing.expect_value(t, emoji.seq(p.filtered[1]), "👍")
+
+	// Alt+2 quick-picks the 2nd visible emoji (👍).
+	qp := picker_handle_event(&p, ui.Key_Event{key = .Quick_Pick, digit = 2})
+	testing.expect_value(t, qp.kind, Picker_Action_Kind.Copy)
+	testing.expect_value(t, emoji.seq(qp.copy_index), "👍")
+
+	// Ctrl+Alt+1 stages the 1st visible emoji into pack.
+	qs := picker_handle_event(&p, ui.Key_Event{key = .Quick_Pick, ctrl = true, digit = 1})
+	testing.expect_value(t, qs.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.pack_count, 1)
+	testing.expect_value(t, emoji.seq(p.pack[0]), "🔥")
+
+	// Alt+1 translator mapping check.
+	buf: [16]u8
+	ev, is_close, ok := translate_gui_event(gui.Key_Event{sym = '1', mods = {.Alt}}, &buf)
+	testing.expect(t, ok && !is_close)
+	ke := ev.(ui.Key_Event)
+	testing.expect_value(t, ke.key, ui.Key.Quick_Pick)
+	testing.expect_value(t, ke.digit, u8(1))
+}

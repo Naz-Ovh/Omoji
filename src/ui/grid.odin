@@ -25,6 +25,8 @@ Grid_Action :: enum u8 {
 	Activated,
 	Secondary_Activated,
 	Variant_Requested,
+	Boundary_Prev,
+	Boundary_Next,
 }
 
 // Grid_Cell_Proc paints a single grid or tone-picker cell inside its rect.
@@ -135,6 +137,17 @@ grid_hit :: proc(g: ^Grid, x, y: i32) -> (int, bool) {
 	return idx, true
 }
 
+// grid_select clamps target to [0, g.count - 1] and scrolls so it is visible.
+grid_select :: proc(g: ^Grid, target: int) {
+	if g.count <= 0 {
+		g.selected = 0
+		g.scroll_row = 0
+		return
+	}
+	g.selected = clamp(target, 0, g.count - 1)
+	_ = grid_ensure_visible(g)
+}
+
 // grid_move_to updates selection and returns two cell rects unless scrolling occurred.
 @(private)
 grid_move_to :: proc(g: ^Grid, target: int) -> (action: Grid_Action, damage: Rect, damage2: Rect) {
@@ -166,31 +179,43 @@ grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect, 
 		}
 		#partial switch e.key {
 		case .Left:
+			if g.selected == 0 {
+				return .Boundary_Prev, {}, {}
+			}
 			return grid_move_to(g, g.selected - 1)
 		case .Right:
+			if g.selected >= g.count - 1 {
+				return .Boundary_Next, {}, {}
+			}
 			return grid_move_to(g, g.selected + 1)
 		case .Up:
 			if g.cols <= 0 || g.selected < g.cols {
-				return .Ignored, {}, {}
+				return .Boundary_Prev, {}, {}
 			}
 			return grid_move_to(g, g.selected - g.cols)
 		case .Down:
 			if g.cols <= 0 {
-				return .Ignored, {}, {}
+				return .Boundary_Next, {}, {}
 			}
 			cur_row := g.selected / g.cols
 			last_row := (g.count - 1) / g.cols
 			if cur_row >= last_row {
-				return .Ignored, {}, {}
+				return .Boundary_Next, {}, {}
 			}
 			return grid_move_to(g, g.selected + g.cols)
 		case .Page_Up:
+			if g.selected == 0 {
+				return .Boundary_Prev, {}, {}
+			}
 			if g.cols <= 0 {
 				return .Ignored, {}, {}
 			}
 			step := max(1, g.visible_rows) * g.cols
 			return grid_move_to(g, g.selected - step)
 		case .Page_Down:
+			if g.selected >= g.count - 1 {
+				return .Boundary_Next, {}, {}
+			}
 			if g.cols <= 0 {
 				return .Ignored, {}, {}
 			}
@@ -252,7 +277,14 @@ grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect, 
 		if e.steps == 0 || g.count <= 0 || g.cols <= 0 || g.visible_rows <= 0 {
 			return .Ignored, {}, {}
 		}
-		next := clamp(g.scroll_row + int(e.steps), 0, grid_max_scroll(g))
+		max_s := grid_max_scroll(g)
+		if e.steps < 0 && g.scroll_row == 0 {
+			return .Boundary_Prev, {}, {}
+		}
+		if e.steps > 0 && g.scroll_row >= max_s {
+			return .Boundary_Next, {}, {}
+		}
+		next := clamp(g.scroll_row + int(e.steps), 0, max_s)
 		if next == g.scroll_row {
 			return .Ignored, {}, {}
 		}

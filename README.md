@@ -50,14 +50,20 @@ curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh 
 | Input | Action |
 | :--- | :--- |
 | `Super+E` | Toggle the picker |
-| Type | Search 3,781 Unicode 16.0 emoji and CLDR keywords |
-| Arrow keys / scroll | Move selection |
+| Type | Search 3,781 Unicode 16.0 emoji (supports `:shortcode:`, plurals, 1-edit typos, and custom aliases) |
+| Arrow keys / scroll | Move selection; crosses automatically into the next/previous group at list edges |
 | `Tab` / `Shift+Tab` | Switch category tabs |
+| `Alt+1`–`Alt+9` | Quick-pick visible emoji (add `Ctrl` to stage into pack) |
 | `Shift+Enter` | Open the skin-tone picker |
 | `Ctrl+Enter` / right-click | Stage emoji into the bottom-bar pack (up to 16) |
 | `Backspace` (empty search) | Pop the last staged emoji from the pack |
 | `Enter` / left-click | Insert the staged pack or selected emoji (and copy to clipboard) |
 | `Esc` | Clear search, then clear pack, then close |
+
+Optional config files:
+
+- `~/.config/omoji/config` — TOML (`skin_tone`, `columns`, `rows`, `cell_px`, `theme`, `favorites = ["🔥", "👍"]`)
+- `~/.config/omoji/aliases` — custom search tags (`lgtm = 👍`, `shipit = 🚀`)
 
 Desktop integration commands:
 

@@ -2,7 +2,6 @@ package picker
 
 import "core:mem"
 import "onaz:gfx/canvas"
-import "onaz:gfx/text"
 import "onaz:platform/linux/xkb"
 
 import "../emoji"
@@ -18,6 +17,8 @@ TAB_BAR_HEIGHT :: i32(30)
 STATUS_BAR_HEIGHT :: i32(28)
 // PACK_MAX caps the number of emojis staged in the bottom-bar pack.
 PACK_MAX :: 16
+// FAVORITES_MAX caps pinned favorite emojis loaded from config.
+FAVORITES_MAX :: 16
 @(private)
 PACK_TILE_MAX :: 48
 
@@ -57,6 +58,9 @@ Picker :: struct {
 	usage_counts:      []u32,
 	frequent_buf:      [64]u16,
 	frequent_len:      int,
+	favorites:         [FAVORITES_MAX]u16,
+	favorites_len:     int,
+	aliases:           []emoji.Alias,
 	tab_labels:        [emoji.GROUP_COUNT]string,
 	active_group:      emoji.Group,
 	tone_indices:      [6]u16,
@@ -72,13 +76,6 @@ Picker :: struct {
 	prev_damage_count: int,
 	prev_full:         bool,
 	allocator:         mem.Allocator,
-}
-
-@(private)
-Cell_Draw_Ctx :: struct {
-	p:    ^Picker,
-	eng:  ^text.Engine,
-	tone: bool,
 }
 
 // picker_logical_size computes the default logical window dimensions from cfg.
@@ -122,6 +119,25 @@ picker_init_state :: proc(p: ^Picker, cfg: usage.Config, allocator: mem.Allocato
 	}
 
 	p.search.placeholder = "Search emoji…"
+	p.favorites_len = 0
+	for fav in cfg.favorites {
+		if p.favorites_len >= FAVORITES_MAX {
+			break
+		}
+		if idx, ok := emoji.find_by_seq(fav); ok {
+			dup := false
+			for j in 0 ..< p.favorites_len {
+				if p.favorites[j] == idx {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				p.favorites[p.favorites_len] = idx
+				p.favorites_len += 1
+			}
+		}
+	}
 	p.active_group = .Smileys
 	p.tabs.active = int(p.active_group)
 	picker_refilter(p)
@@ -142,13 +158,40 @@ picker_destroy_state :: proc(p: ^Picker) {
 	p^ = {}
 }
 
-// picker_refresh_usage updates usage_counts, frequent_buf, and selects Frequent when populated.
+// picker_refresh_usage updates usage_counts, frequent_buf (favorites first), and selects Frequent when populated.
 picker_refresh_usage :: proc(p: ^Picker) {
 	for &c in p.usage_counts {
 		c = 0
 	}
 	usage.fill_counts(&p.store, p.usage_counts)
-	p.frequent_len = usage.top_frequent(&p.store, p.frequent_buf[:])
+	out_len := 0
+	for i in 0 ..< p.favorites_len {
+		if out_len >= len(p.frequent_buf) {
+			break
+		}
+		p.frequent_buf[out_len] = p.favorites[i]
+		out_len += 1
+	}
+	top_buf: [64]u16
+	top_n := usage.top_frequent(&p.store, top_buf[:])
+	for i in 0 ..< top_n {
+		if out_len >= len(p.frequent_buf) {
+			break
+		}
+		idx := top_buf[i]
+		dup := false
+		for j in 0 ..< out_len {
+			if p.frequent_buf[j] == idx {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			p.frequent_buf[out_len] = idx
+			out_len += 1
+		}
+	}
+	p.frequent_len = out_len
 	if p.frequent_len > 0 {
 		p.active_group = .Frequent
 	} else {
@@ -173,7 +216,7 @@ picker_refilter :: proc(p: ^Picker) {
 	query := ui.search_field_text(&p.search)
 	n: int
 	if len(query) > 0 {
-		n = emoji.search(query, p.usage_counts, p.visible_mask, p.cfg.skin_tone, p.filtered[:])
+		n = emoji.search(query, p.usage_counts, p.visible_mask, p.cfg.skin_tone, p.filtered[:], p.aliases)
 	} else {
 		n = emoji.filter_group(
 			p.active_group,
@@ -311,6 +354,23 @@ picker_handle_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 				return act
 			}
 			return Picker_Action{kind = .None}
+		case .Quick_Pick:
+			if e.digit < 1 || e.digit > 9 {
+				return Picker_Action{kind = .None}
+			}
+			start, end := ui.grid_visible_range(&p.grid)
+			vis_idx := start + int(e.digit) - 1
+			if vis_idx < start || vis_idx >= end || vis_idx >= len(p.filtered) {
+				return Picker_Action{kind = .None}
+			}
+			idx := p.filtered[vis_idx]
+			if e.ctrl {
+				st_dmg := stage_emoji(p, idx)
+				act := Picker_Action{kind = .Redraw}
+				add_damage(&act, st_dmg)
+				return act
+			}
+			return make_copy_action(p, idx)
 		case:
 			return handle_grid_event(p, ev)
 		}
@@ -360,30 +420,6 @@ picker_handle_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 		return handle_grid_event(p, ev)
 	}
 	return Picker_Action{kind = .None}
-}
-
-// picker_draw repaints prev_damage union damage (or the full canvas) with clipping.
-picker_draw :: proc(
-	p: ^Picker,
-	c: ^canvas.Canvas,
-	eng: ^text.Engine,
-	damage: []canvas.Rect,
-	full: bool,
-) {
-	if c == nil || c.width <= 0 || c.height <= 0 {
-		return
-	}
-	if full || p.prev_full || len(damage) == 0 {
-		paint_region(p, c, eng, {0, 0, c.width, c.height})
-	} else {
-		for i in 0 ..< p.prev_damage_count {
-			paint_region(p, c, eng, p.prev_damage[i])
-		}
-		for r in damage {
-			paint_region(p, c, eng, r)
-		}
-	}
-	canvas.reset_clip(c)
 }
 
 // translate_gui_event maps backend input events into UI events using text_buf for UTF-8.
@@ -445,6 +481,9 @@ translate_gui_event :: proc(
 			return ui.Key_Event{key = .Backspace, ctrl = ctrl, shift = shift}, false, true
 		case xkb.KEY_DELETE:
 			return ui.Key_Event{key = .Delete, ctrl = ctrl, shift = shift}, false, true
+		}
+		if alt && !super && e.sym >= '1' && e.sym <= '9' {
+			return ui.Key_Event{key = .Quick_Pick, ctrl = ctrl, shift = shift, digit = u8(e.sym - '0')}, false, true
 		}
 		if ctrl || alt || super || e.utf8_len == 0 || text_buf == nil {
 			return {}, false, false
@@ -534,10 +573,74 @@ handle_grid_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 		act := Picker_Action{kind = .Redraw}
 		add_damage(&act, tp_bounds)
 		return act
+	case .Boundary_Next:
+		return switch_group_on_boundary(p, ev, 1)
+	case .Boundary_Prev:
+		return switch_group_on_boundary(p, ev, -1)
 	case .Ignored:
 		return Picker_Action{kind = .None}
 	}
 	return Picker_Action{kind = .None}
+}
+
+@(private)
+switch_group_on_boundary :: proc(p: ^Picker, ev: ui.Event, dir: int) -> Picker_Action {
+	if len(ui.search_field_text(&p.search)) > 0 {
+		return Picker_Action{kind = .None}
+	}
+	prev_col := 0
+	if p.grid.cols > 0 {
+		prev_col = p.grid.selected % p.grid.cols
+	}
+	if !step_group(p, dir) {
+		return Picker_Action{kind = .None}
+	}
+	picker_refilter(p)
+	if len(p.filtered) > 0 {
+		target := 0
+		ke, is_key := ev.(ui.Key_Event)
+		if dir > 0 {
+			if is_key && ke.key == .Down {
+				target = min(prev_col, len(p.filtered) - 1)
+			} else {
+				target = 0
+			}
+		} else {
+			if is_key && ke.key == .Up && p.grid.cols > 0 {
+				last_row_start := ((len(p.filtered) - 1) / p.grid.cols) * p.grid.cols
+				target = min(last_row_start + prev_col, len(p.filtered) - 1)
+			} else {
+				target = len(p.filtered) - 1
+			}
+		}
+		ui.grid_select(&p.grid, target)
+		_ = update_status(p)
+	}
+	act := Picker_Action{kind = .Redraw}
+	add_damage(&act, p.tabs.bounds)
+	add_damage(&act, p.grid.bounds)
+	add_damage(&act, p.status.bounds)
+	return act
+}
+
+@(private)
+step_group :: proc(p: ^Picker, dir: int) -> bool {
+	total := emoji.GROUP_COUNT
+	if total <= 1 {
+		return false
+	}
+	cur := int(p.active_group)
+	for step in 1 ..< total {
+		next := (cur + dir * step + total * 4) % total
+		grp := emoji.Group(next)
+		if grp == .Frequent && p.frequent_len == 0 {
+			continue
+		}
+		p.active_group = grp
+		p.tabs.active = next
+		return true
+	}
+	return false
 }
 
 @(private)
@@ -581,179 +684,6 @@ update_status :: proc(p: ^Picker) -> canvas.Rect {
 	title := emoji.name(idx)
 	hint := "Enter insert · Shift+Enter tone" if emoji.has_skin_tones(idx) else "Enter insert · Ctrl+Enter pack"
 	return ui.status_bar_set(&p.status, title, hint)
-}
-
-@(private)
-paint_region :: proc(p: ^Picker, c: ^canvas.Canvas, eng: ^text.Engine, clip_rect: canvas.Rect) {
-	if ui.rect_empty(clip_rect) {
-		return
-	}
-	canvas.set_clip(c, clip_rect)
-	if ui.rect_empty(c.clip) {
-		return
-	}
-	canvas.fill_rect(c, c.clip, p.theme.bg)
-	ui.search_field_draw(&p.search, c, eng, &p.theme)
-	tab_ctx := Cell_Draw_Ctx{p = p, eng = eng, tone = false}
-	ui.tab_bar_draw(&p.tabs, c, eng, &p.theme, draw_tab_icon, &tab_ctx)
-	grid_ctx := Cell_Draw_Ctx{p = p, eng = eng, tone = false}
-	ui.grid_draw(&p.grid, c, &p.theme, draw_emoji_cell, &grid_ctx)
-	ui.status_bar_draw(&p.status, c, eng, &p.theme, draw_pack_item, &tab_ctx)
-	if p.tone_picker.open {
-		tone_ctx := Cell_Draw_Ctx{p = p, eng = eng, tone = true}
-		ui.tone_picker_draw(&p.tone_picker, c, &p.theme, draw_emoji_cell, &tone_ctx)
-	}
-}
-
-@(private)
-draw_emoji_cell :: proc(
-	c: ^canvas.Canvas,
-	cell_r: canvas.Rect,
-	index: int,
-	selected, hovered: bool,
-	user: rawptr,
-) {
-	ctx := (^Cell_Draw_Ctx)(user)
-	p := ctx.p
-	radius := min(p.theme.radius, max(i32(0), cell_r.h / 4))
-	if selected {
-		ui.fill_rounded_rect(c, cell_r, radius, p.theme.accent)
-		if cell_r.w > 2 && cell_r.h > 2 {
-			inner := canvas.Rect{cell_r.x + 1, cell_r.y + 1, cell_r.w - 2, cell_r.h - 2}
-			ui.fill_rounded_rect(c, inner, max(i32(0), radius - 1), p.theme.surface_selected)
-		}
-	} else if hovered {
-		ui.fill_rounded_rect(c, cell_r, radius, p.theme.surface_hover)
-	}
-
-	emoji_idx: u16
-	if ctx.tone {
-		if index < 0 || index >= p.tone_count {
-			return
-		}
-		emoji_idx = p.tone_indices[index]
-	} else {
-		if index < 0 || index >= len(p.filtered) {
-			return
-		}
-		emoji_idx = p.filtered[index]
-	}
-
-	pixels, tw, th, ok := tiles_get_or_decode(
-		&p.tiles,
-		ctx.eng,
-		int(emoji_idx),
-		emoji.seq(emoji_idx),
-		p.theme.emoji_px,
-		p.tiles.tile_px,
-	)
-	if !ok {
-		return
-	}
-	tx := cell_r.x + (cell_r.w - tw) / 2
-	ty := cell_r.y + (cell_r.h - th) / 2
-	canvas.blend_bitmap(c, tx, ty, pixels, tw, th, tw)
-}
-
-@(private)
-draw_tab_icon :: proc(
-	c: ^canvas.Canvas,
-	tab_r: canvas.Rect,
-	index: int,
-	active, hovered: bool,
-	user: rawptr,
-) {
-	_ = active
-	_ = hovered
-	ctx := (^Cell_Draw_Ctx)(user)
-	p := ctx.p
-	if index < 0 || index >= len(p.tab_labels) {
-		return
-	}
-	pixels, tw, th, ok := tiles_get_or_decode(
-		&p.tiles,
-		ctx.eng,
-		p.tiles.emoji_count + index,
-		p.tab_labels[index],
-		p.theme.small_px,
-		p.tiles.tab_tile_px,
-	)
-	if !ok {
-		return
-	}
-	tx := tab_r.x + (tab_r.w - tw) / 2
-	ty := tab_r.y + (tab_r.h - th) / 2
-	canvas.blend_bitmap(c, tx, ty, pixels, tw, th, tw)
-}
-
-@(private)
-draw_pack_item :: proc(c: ^canvas.Canvas, slot: canvas.Rect, index: int, user: rawptr) {
-	ctx := (^Cell_Draw_Ctx)(user)
-	p := ctx.p
-	if index < 0 || index >= p.pack_count {
-		return
-	}
-	emoji_idx := p.pack[index]
-	pixels, tw, th, ok := tiles_get_or_decode(
-		&p.tiles,
-		ctx.eng,
-		int(emoji_idx),
-		emoji.seq(emoji_idx),
-		p.theme.emoji_px,
-		p.tiles.tile_px,
-	)
-	if !ok || tw <= 0 || th <= 0 {
-		return
-	}
-	dw := min(slot.w, i32(PACK_TILE_MAX))
-	dh := min(slot.h, i32(PACK_TILE_MAX))
-	if dw <= 0 || dh <= 0 {
-		return
-	}
-	if tw <= dw && th <= dh {
-		tx := slot.x + (slot.w - tw) / 2
-		ty := slot.y + (slot.h - th) / 2
-		canvas.blend_bitmap(c, tx, ty, pixels, tw, th, tw)
-		return
-	}
-	// Downsample cached tile with integer area averaging (zero heap alloc, zero libm).
-	scaled: [PACK_TILE_MAX * PACK_TILE_MAX]u32
-	for y in 0 ..< dh {
-		sy0 := (y * th) / dh
-		sy1 := max(sy0 + 1, ((y + 1) * th) / dh)
-		if sy1 > th {
-			sy1 = th
-		}
-		for x in 0 ..< dw {
-			sx0 := (x * tw) / dw
-			sx1 := max(sx0 + 1, ((x + 1) * tw) / dw)
-			if sx1 > tw {
-				sx1 = tw
-			}
-			a_sum, r_sum, g_sum, b_sum, cnt: u32
-			for sy in sy0 ..< sy1 {
-				row := sy * tw
-				for sx in sx0 ..< sx1 {
-					px := pixels[row + sx]
-					a_sum += (px >> 24) & 0xff
-					r_sum += (px >> 16) & 0xff
-					g_sum += (px >> 8) & 0xff
-					b_sum += px & 0xff
-					cnt += 1
-				}
-			}
-			if cnt > 0 {
-				a := a_sum / cnt
-				r := r_sum / cnt
-				g := g_sum / cnt
-				b := b_sum / cnt
-				scaled[y * dw + x] = (a << 24) | (r << 16) | (g << 8) | b
-			}
-		}
-	}
-	tx := slot.x + (slot.w - dw) / 2
-	ty := slot.y + (slot.h - dh) / 2
-	canvas.blend_bitmap(c, tx, ty, scaled[:dw * dh], dw, dh, dw)
 }
 
 @(private)

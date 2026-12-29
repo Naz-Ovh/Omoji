@@ -57,11 +57,25 @@ run :: proc() -> int {
 
 	cfg := usage.default_config()
 	if cfg_path, ok := usage.default_config_path(context.temp_allocator); ok {
-		cfg = usage.load_config(cfg_path, context.temp_allocator)
+		cfg = usage.load_config(cfg_path, arena_alloc)
 	}
 
 	p: Picker
 	picker_init_state(&p, cfg, arena_alloc)
+	if alias_path, ok := usage.default_aliases_path(context.temp_allocator); ok {
+		raw_aliases := usage.load_aliases(alias_path, arena_alloc)
+		if len(raw_aliases) > 0 {
+			resolved := make([dynamic]emoji.Alias, 0, len(raw_aliases), arena_alloc)
+			for ra in raw_aliases {
+				if idx, found := emoji.find_by_seq(ra.value); found {
+					append(&resolved, emoji.Alias{tag = ra.tag, emoji_idx = idx})
+				}
+			}
+			if len(resolved) > 0 {
+				p.aliases = resolved[:]
+			}
+		}
+	}
 	defer tiles_destroy(&p.tiles)
 	tile_cache_path := ""
 	defer if len(tile_cache_path) > 0 {

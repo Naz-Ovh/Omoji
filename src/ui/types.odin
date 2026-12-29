@@ -28,6 +28,7 @@ Key :: enum u8 {
 	Escape,
 	Backspace,
 	Delete,
+	Quick_Pick,
 }
 
 // Key_Event reports a key press with modifier flags.
@@ -35,6 +36,7 @@ Key_Event :: struct {
 	key:   Key,
 	ctrl:  bool,
 	shift: bool,
+	digit: u8,
 }
 
 // Text_Event carries UTF-8 text input for the focused control.

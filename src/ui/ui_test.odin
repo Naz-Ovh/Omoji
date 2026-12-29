@@ -306,3 +306,35 @@ test_tone_picker_lifecycle :: proc(t: ^testing.T) {
 	testing.expect_value(t, dmg, bounds)
 	testing.expect(t, !tp.open)
 }
+
+@(test)
+test_grid_boundary_actions :: proc(t: ^testing.T) {
+	g: Grid
+	grid_layout(&g, Rect{0, 0, 200, 100}, Size{50, 50}, 10) // 4 cols x 2 vis rows, 3 total rows
+
+	// At index 0: Left, Up, Page_Up, and scroll up signal Boundary_Prev.
+	act, _, _ := grid_handle(&g, Key_Event{key = .Left})
+	testing.expect_value(t, act, Grid_Action.Boundary_Prev)
+	act, _, _ = grid_handle(&g, Key_Event{key = .Up})
+	testing.expect_value(t, act, Grid_Action.Boundary_Prev)
+	act, _, _ = grid_handle(&g, Key_Event{key = .Page_Up})
+	testing.expect_value(t, act, Grid_Action.Boundary_Prev)
+	act, _, _ = grid_handle(&g, Pointer_Scroll{x = 10, y = 10, steps = -1})
+	testing.expect_value(t, act, Grid_Action.Boundary_Prev)
+
+	// Jump to last row via grid_select: Down signals Boundary_Next even when col is empty on next row.
+	grid_select(&g, 8)
+	testing.expect_value(t, g.selected, 8)
+	testing.expect_value(t, g.scroll_row, 1)
+	act, _, _ = grid_handle(&g, Key_Event{key = .Down})
+	testing.expect_value(t, act, Grid_Action.Boundary_Next)
+	act, _, _ = grid_handle(&g, Pointer_Scroll{x = 10, y = 10, steps = 1})
+	testing.expect_value(t, act, Grid_Action.Boundary_Next)
+
+	// At last item: Right and Page_Down signal Boundary_Next.
+	grid_select(&g, 9)
+	act, _, _ = grid_handle(&g, Key_Event{key = .Right})
+	testing.expect_value(t, act, Grid_Action.Boundary_Next)
+	act, _, _ = grid_handle(&g, Key_Event{key = .Page_Down})
+	testing.expect_value(t, act, Grid_Action.Boundary_Next)
+}

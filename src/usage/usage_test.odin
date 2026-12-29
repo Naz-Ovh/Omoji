@@ -159,7 +159,13 @@ test_config_parse_clamp_and_defaults :: proc(t: ^testing.T) {
 
 	// Missing file -> defaults
 	def := load_config(path)
-	testing.expect_value(t, def, default_config())
+	exp := default_config()
+	testing.expect_value(t, def.skin_tone, exp.skin_tone)
+	testing.expect_value(t, def.columns, exp.columns)
+	testing.expect_value(t, def.rows, exp.rows)
+	testing.expect_value(t, def.cell_px, exp.cell_px)
+	testing.expect_value(t, def.theme, exp.theme)
+	testing.expect_value(t, len(def.favorites), 0)
 
 	// Partial override
 	testing.expect_value(t, os.write_entire_file(path, "columns = 12\ntheme = \"light\"\n"), nil)
@@ -189,7 +195,12 @@ theme = "solarized"
 	// Invalid TOML -> defaults
 	testing.expect_value(t, os.write_entire_file(path, "columns = [\n"), nil)
 	invalid := load_config(path)
-	testing.expect_value(t, invalid, default_config())
+	testing.expect_value(t, invalid.skin_tone, exp.skin_tone)
+	testing.expect_value(t, invalid.columns, exp.columns)
+	testing.expect_value(t, invalid.rows, exp.rows)
+	testing.expect_value(t, invalid.cell_px, exp.cell_px)
+	testing.expect_value(t, invalid.theme, exp.theme)
+	testing.expect_value(t, len(invalid.favorites), 0)
 }
 
 @(test)
@@ -240,4 +251,45 @@ test_default_paths :: proc(t: ^testing.T) {
 	testing.expect(t, ch_ok, "expected fallback config path")
 	testing.expect_value(t, u_home, "/tmp/fake-home/.local/state/omoji/usage")
 	testing.expect_value(t, c_home, "/tmp/fake-home/.config/omoji/config")
+}
+
+@(test)
+test_aliases_and_config_favorites :: proc(t: ^testing.T) {
+	dir := make_temp_dir(t)
+	defer {
+		_ = os.remove_all(dir)
+		delete(dir)
+	}
+
+	// Missing aliases file returns nil.
+	missing_path, _ := os.join_path({dir, "aliases"}, context.allocator)
+	defer delete(missing_path)
+	testing.expect_value(t, len(load_aliases(missing_path)), 0)
+
+	// Parse comments, blanks, uppercase tags, and optional colons.
+	raw := `
+# Custom aliases
+LGTM = 👍
+:shipit: = 🚀
+
+badline
+`
+	testing.expect_value(t, os.write_entire_file(missing_path, raw), nil)
+	aliases := load_aliases(missing_path)
+	defer destroy_aliases(aliases)
+	testing.expect_value(t, len(aliases), 2)
+	testing.expect_value(t, aliases[0].tag, "lgtm")
+	testing.expect_value(t, aliases[0].value, "👍")
+	testing.expect_value(t, aliases[1].tag, "shipit")
+	testing.expect_value(t, aliases[1].value, "🚀")
+
+	// Config favorites array round-trips and cleans up without leaks.
+	cfg_path, _ := os.join_path({dir, "config"}, context.allocator)
+	defer delete(cfg_path)
+	testing.expect_value(t, os.write_entire_file(cfg_path, "favorites = [\"❤️\", \"🔥\"]\n"), nil)
+	cfg := load_config(cfg_path)
+	defer destroy_config(&cfg)
+	testing.expect_value(t, len(cfg.favorites), 2)
+	testing.expect_value(t, cfg.favorites[0], "❤️")
+	testing.expect_value(t, cfg.favorites[1], "🔥")
 }

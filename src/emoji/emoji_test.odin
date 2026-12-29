@@ -182,3 +182,55 @@ contains_word :: proc(haystack, word: string) -> bool {
 is_word_char :: proc(b: u8) -> bool {
 	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
 }
+
+@(test)
+test_find_by_seq_and_smart_search :: proc(t: ^testing.T) {
+	// find_by_seq handles both exact and VS16-stripped sequences.
+	heart_idx, h_ok := find_by_seq("❤")
+	testing.expect(t, h_ok, "expected heart to resolve without VS16")
+	heart_vs, hv_ok := find_by_seq("❤️")
+	testing.expect(t, hv_ok, "expected heart to resolve with VS16")
+	testing.expect_value(t, heart_idx, heart_vs)
+
+	_, miss := find_by_seq("not-an-emoji-seq")
+	testing.expect(t, !miss)
+
+	// :shortcode: and underscore/hyphen delimiters.
+	out: [32]u16
+	n := search(":fire:", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected :fire: to match fire")
+	found_fire := false
+	for i in 0 ..< n {
+		if seq(out[i]) == "🔥" {
+			found_fire = true
+			break
+		}
+	}
+	testing.expect(t, found_fire, "expected 🔥 in results for :fire:")
+
+	n = search(":thumbs_up:", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected :thumbs_up: to match thumbs up")
+	testing.expect_value(t, seq(out[0]), "👍")
+
+	// Plural stemming: cars -> car, parties -> party, boxes -> box.
+	n = search("cars", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected 'cars' to match car emojis")
+	n = search("parties", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected 'parties' to match party emojis")
+	n = search("boxes", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected 'boxes' to match box emojis")
+
+	// 1-edit fuzzy match (transposition / omission).
+	n = search("smiel", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected 'smiel' to fuzzy match smile")
+	n = search("thums", nil, nil, 0, out[:])
+	testing.expect(t, n > 0, "expected 'thums' to fuzzy match thumbs")
+
+	// Custom alias ranks first (score 5).
+	rocket_idx, r_ok := find_by_seq("🚀")
+	testing.expect(t, r_ok)
+	aliases := [?]Alias{{tag = "shipit", emoji_idx = rocket_idx}}
+	n = search("shipit", nil, nil, 0, out[:], aliases[:])
+	testing.expect(t, n > 0)
+	testing.expect_value(t, out[0], rocket_idx)
+}

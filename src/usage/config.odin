@@ -2,15 +2,17 @@ package usage
 
 import "core:mem/virtual"
 import "core:os"
+import "core:strings"
 import toml "onaz:encoding/toml"
 
 // Config holds user preferences loaded from the TOML config file.
 Config :: struct {
-	skin_tone: u8     `toml:"skin_tone"`,
-	columns:   i32    `toml:"columns"`,
-	rows:      i32    `toml:"rows"`,
-	cell_px:   i32    `toml:"cell_px"`,
-	theme:     string `toml:"theme"`,
+	skin_tone: u8       `toml:"skin_tone"`,
+	columns:   i32      `toml:"columns"`,
+	rows:      i32      `toml:"rows"`,
+	cell_px:   i32      `toml:"cell_px"`,
+	theme:     string   `toml:"theme"`,
+	favorites: []string `toml:"favorites"`,
 }
 
 // default_config returns the built-in configuration values.
@@ -24,7 +26,7 @@ default_config :: proc() -> Config {
 	}
 }
 
-// load_config parses TOML from path, clamps ranges, and falls back to defaults on error.
+// load_config parses TOML from path, clamps ranges, and clones favorites into allocator.
 load_config :: proc(path: string, allocator := context.allocator) -> Config {
 	cfg := default_config()
 
@@ -49,7 +51,36 @@ load_config :: proc(path: string, allocator := context.allocator) -> Config {
 		return default_config()
 	}
 
-	return clamp_config(cfg)
+	out := clamp_config(cfg)
+	if len(cfg.favorites) > 0 {
+		favs := make([dynamic]string, 0, len(cfg.favorites), allocator)
+		for f in cfg.favorites {
+			trimmed := strings.trim_space(f)
+			if len(trimmed) == 0 {
+				continue
+			}
+			if cloned, cerr := strings.clone(trimmed, allocator); cerr == nil {
+				append(&favs, cloned)
+			}
+		}
+		if len(favs) > 0 {
+			out.favorites = favs[:]
+		} else {
+			delete(favs)
+		}
+	}
+	return out
+}
+
+// destroy_config releases any heap-allocated favorites slice on cfg.
+destroy_config :: proc(cfg: ^Config, allocator := context.allocator) {
+	for f in cfg.favorites {
+		delete(f, allocator)
+	}
+	if len(cfg.favorites) > 0 {
+		delete(cfg.favorites, allocator)
+	}
+	cfg.favorites = nil
 }
 
 // default_config_path returns $XDG_CONFIG_HOME/omoji/config or $HOME/.config/omoji/config.
@@ -66,5 +97,6 @@ clamp_config :: proc(cfg: Config) -> Config {
 	out.rows = clamp(out.rows, 3, 12)
 	out.cell_px = clamp(out.cell_px, 28, 72)
 	out.theme = "light" if out.theme == "light" else "dark"
+	out.favorites = nil
 	return out
 }

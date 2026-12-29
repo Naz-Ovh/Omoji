@@ -99,6 +99,52 @@ is_base :: proc(idx: u16) -> bool {
 	return !RECORDS[idx].is_variant
 }
 
+// find_by_seq resolves a UTF-8 emoji sequence to its record index, ignoring VS16 differences.
+find_by_seq :: proc(target: string) -> (u16, bool) {
+	if len(target) == 0 {
+		return 0, false
+	}
+	for _, i in RECORDS {
+		if seq(u16(i)) == target {
+			return u16(i), true
+		}
+	}
+	tbuf: [64]u8
+	tlen := strip_vs16(target, &tbuf)
+	if tlen == 0 {
+		return 0, false
+	}
+	tnorm := string(tbuf[:tlen])
+	rbuf: [64]u8
+	for _, i in RECORDS {
+		rlen := strip_vs16(seq(u16(i)), &rbuf)
+		if rlen == tlen && string(rbuf[:rlen]) == tnorm {
+			return u16(i), true
+		}
+	}
+	return 0, false
+}
+
+@(private = "file")
+strip_vs16 :: proc(s: string, out: ^[64]u8) -> int {
+	n := 0
+	i := 0
+	for i < len(s) {
+		// U+FE0F in UTF-8 is EF B8 8F.
+		if i + 2 < len(s) && s[i] == 0xEF && s[i + 1] == 0xB8 && s[i + 2] == 0x8F {
+			i += 3
+			continue
+		}
+		if n >= len(out^) {
+			return 0
+		}
+		out[n] = s[i]
+		n += 1
+		i += 1
+	}
+	return n
+}
+
 // has_skin_tones reports whether base record idx has at least one single-tone variant.
 has_skin_tones :: proc(idx: u16) -> bool {
 	if int(idx) >= len(RECORDS) || RECORDS[idx].is_variant {
