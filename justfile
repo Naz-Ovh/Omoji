@@ -17,8 +17,19 @@ default:
 gen:
 	odin run tools/gen_emoji {{collections}} -- data/unicode src/emoji/table_gen.odin
 
+# Build the GNOME Shell module that Odin embeds in the executable.
+gnome-extension:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	if [[ ! -x platforms/gnome/node_modules/.bin/rolldown || ! -x platforms/gnome/node_modules/.bin/tsc ]] ||
+	   ! cmp -s platforms/gnome/package-lock.json platforms/gnome/node_modules/.omoji-package-lock; then
+		npm --prefix platforms/gnome ci --ignore-scripts --no-audit --no-fund
+		cp platforms/gnome/package-lock.json platforms/gnome/node_modules/.omoji-package-lock
+	fi
+	npm --prefix platforms/gnome run build
+
 # Run the strict vet gate on the main package and every package below it.
-check:
+check: gnome-extension
 	#!/usr/bin/env bash
 	set -euo pipefail
 	odin check {{src}} {{collections}} {{vet_flags}}
@@ -27,7 +38,7 @@ check:
 	done
 
 # Run every package's @(test) procedures; a leak or bad free fails the test.
-test:
+test: gnome-extension
 	#!/usr/bin/env bash
 	set -euo pipefail
 	for pkg in $(find {{src}} -name '*_test.odin' -printf '%h\n' | sort -u); do
@@ -39,12 +50,12 @@ fmt:
 	{{odinfmt}} -w -config:odinfmt.json {{src}}
 
 # Build a debug binary with tracking allocator support.
-build:
+build: gnome-extension
 	mkdir -p build
 	odin build {{src}} -out:build/{{bin}} -debug {{collections}} {{vet_flags}}
 
 # Build a minimal-footprint release binary.
-release:
+release: gnome-extension
 	mkdir -p build
 	odin build {{src}} -out:build/{{bin}} -o:speed -lto:thin -min-link-libs -extra-linker-flags:"-Wl,--gc-sections,-s" {{collections}} {{vet_flags}}
 	{{just_executable()}} unlink-libm build/{{bin}}

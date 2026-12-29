@@ -290,3 +290,60 @@ test_tile_cache_disk_roundtrip_and_invalidation :: proc(t: ^testing.T) {
 	testing.expect_value(t, z_cache.slots[0].source, Tile_Source.None)
 	testing.expect_value(t, len(z_cache.disk_map), 0)
 }
+
+@(test)
+test_pack_staging_pop_clear_and_commit :: proc(t: ^testing.T) {
+	p: Picker
+	init_test_picker(&p)
+	defer picker_destroy_state(&p)
+
+	first := p.filtered[0]
+	second := p.filtered[1]
+
+	// Ctrl+Enter stages the selected emoji without closing.
+	act1 := picker_handle_event(&p, ui.Key_Event{key = .Enter, ctrl = true})
+	testing.expect_value(t, act1.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.pack_count, 1)
+	testing.expect_value(t, p.pack[0], first)
+	testing.expect(t, act1.damage_count >= 1)
+
+	// Move right and right-click stages the second emoji.
+	_ = picker_handle_event(&p, ui.Key_Event{key = .Right})
+	cell_r, ok := ui.grid_cell_rect(&p.grid, 1)
+	testing.expect(t, ok)
+	act2 := picker_handle_event(&p, ui.Pointer_Click{x = cell_r.x + 4, y = cell_r.y + 4, button = ui.BTN_RIGHT})
+	testing.expect_value(t, act2.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.pack_count, 2)
+	testing.expect_value(t, p.pack[1], second)
+
+	// Backspace while search has text edits search, not pack.
+	_ = picker_handle_event(&p, ui.Text_Event{text = "a"})
+	_ = picker_handle_event(&p, ui.Key_Event{key = .Backspace})
+	testing.expect_value(t, ui.search_field_text(&p.search), "")
+	testing.expect_value(t, p.pack_count, 2)
+
+	// Backspace on empty search pops last staged emoji.
+	pop_act := picker_handle_event(&p, ui.Key_Event{key = .Backspace})
+	testing.expect_value(t, pop_act.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.pack_count, 1)
+	testing.expect_value(t, p.pack[0], first)
+
+	// Stage second again and commit with Enter.
+	_ = picker_handle_event(&p, ui.Key_Event{key = .Right})
+	_ = picker_handle_event(&p, ui.Key_Event{key = .Enter, ctrl = true})
+	testing.expect_value(t, p.pack_count, 2)
+
+	copy_act := picker_handle_event(&p, ui.Key_Event{key = .Enter})
+	testing.expect_value(t, copy_act.kind, Picker_Action_Kind.Copy)
+	testing.expect_value(t, copy_act.copy_count, 2)
+	testing.expect_value(t, copy_act.copy_indices[0], first)
+	testing.expect_value(t, copy_act.copy_indices[1], p.filtered[1])
+
+	// Escape clears pack before closing.
+	esc_pack := picker_handle_event(&p, ui.Key_Event{key = .Escape})
+	testing.expect_value(t, esc_pack.kind, Picker_Action_Kind.Redraw)
+	testing.expect_value(t, p.pack_count, 0)
+
+	esc_close := picker_handle_event(&p, ui.Key_Event{key = .Escape})
+	testing.expect_value(t, esc_close.kind, Picker_Action_Kind.Close)
+}

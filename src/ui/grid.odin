@@ -14,12 +14,16 @@ Grid :: struct {
 	hovered_plus_one: int,
 }
 
+// BTN_RIGHT is the Linux input event code for the secondary pointer button.
+BTN_RIGHT :: u32(273)
+
 // Grid_Action reports how a Grid handled an event.
 Grid_Action :: enum u8 {
 	Ignored,
 	Moved,
 	Scrolled,
 	Activated,
+	Secondary_Activated,
 	Variant_Requested,
 }
 
@@ -197,6 +201,9 @@ grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect, 
 		case .End:
 			return grid_move_to(g, g.count - 1)
 		case .Enter:
+			if e.ctrl {
+				return .Secondary_Activated, {}, {}
+			}
 			if e.shift {
 				return .Variant_Requested, {}, {}
 			}
@@ -230,16 +237,17 @@ grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect, 
 		if !hit {
 			return .Ignored, {}, {}
 		}
+		act: Grid_Action = .Secondary_Activated if e.button == BTN_RIGHT else .Activated
 		if idx == g.selected {
-			return .Activated, {}, {}
+			return act, {}, {}
 		}
 		old_r, old_ok := grid_cell_rect(g, g.selected)
 		g.selected = idx
 		new_r, new_ok := grid_cell_rect(g, idx)
 		if old_ok && new_ok {
-			return .Activated, old_r, new_r
+			return act, old_r, new_r
 		}
-		return .Activated, new_r if new_ok else old_r, {}
+		return act, new_r if new_ok else old_r, {}
 	case Pointer_Scroll:
 		if e.steps == 0 || g.count <= 0 || g.cols <= 0 || g.visible_rows <= 0 {
 			return .Ignored, {}, {}

@@ -190,13 +190,19 @@ test_grid_damage_and_navigation :: proc(t: ^testing.T) {
 	testing.expect_value(t, act, Grid_Action.Moved)
 	testing.expect_value(t, g.selected, 0)
 
-	// Enter and Shift_Enter.
+	// Enter, Ctrl+Enter, and Shift+Enter.
 	act, _, _ = grid_handle(&g, Key_Event{key = .Enter})
 	testing.expect_value(t, act, Grid_Action.Activated)
+	act, _, _ = grid_handle(&g, Key_Event{key = .Enter, ctrl = true})
+	testing.expect_value(t, act, Grid_Action.Secondary_Activated)
 	act, _, _ = grid_handle(&g, Key_Event{key = .Shift_Enter})
 	testing.expect_value(t, act, Grid_Action.Variant_Requested)
 	act, _, _ = grid_handle(&g, Key_Event{key = .Enter, shift = true})
 	testing.expect_value(t, act, Grid_Action.Variant_Requested)
+
+	// Right-click triggers secondary activation.
+	act, _, _ = grid_handle(&g, Pointer_Click{x = 25, y = 65, button = BTN_RIGHT})
+	testing.expect_value(t, act, Grid_Action.Secondary_Activated)
 
 	// Pointer hover reports cell-only damage.
 	act, d1, d2 = grid_handle(&g, Pointer_Move{x = 75, y = 65})
@@ -256,6 +262,12 @@ test_status_bar_dirty_rect :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, status_bar_set(&sb, "grinning face", "Enter copy"), box)
 	testing.expect_value(t, status_bar_set(&sb, "grinning face", "Enter copy"), Rect{})
+	testing.expect_value(t, status_bar_set(&sb, "wave", "Enter copy"), box)
+
+	// Switching to items mode damages, repeated call with same revision does not, switching back damages.
+	testing.expect_value(t, status_bar_set_items(&sb, 2, 18, "Enter insert", 1), box)
+	testing.expect_value(t, status_bar_set_items(&sb, 2, 18, "Enter insert", 1), Rect{})
+	testing.expect_value(t, status_bar_set_items(&sb, 3, 18, "Enter insert", 2), box)
 	testing.expect_value(t, status_bar_set(&sb, "wave", "Enter copy"), box)
 }
 

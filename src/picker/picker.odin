@@ -16,6 +16,10 @@ SEARCH_HEIGHT :: i32(38)
 TAB_BAR_HEIGHT :: i32(30)
 @(private)
 STATUS_BAR_HEIGHT :: i32(28)
+// PACK_MAX caps the number of emojis staged in the bottom-bar pack.
+PACK_MAX :: 16
+@(private)
+PACK_TILE_MAX :: 48
 
 // Picker_Action_Kind reports the high-level outcome of handling one UI event.
 Picker_Action_Kind :: enum u8 {
@@ -29,6 +33,8 @@ Picker_Action_Kind :: enum u8 {
 Picker_Action :: struct {
 	kind:         Picker_Action_Kind,
 	copy_index:   u16,
+	copy_indices: [PACK_MAX]u16,
+	copy_count:   int,
 	damage_count: int,
 	damage:       [4]canvas.Rect,
 	full_redraw:  bool,
@@ -55,6 +61,9 @@ Picker :: struct {
 	active_group:      emoji.Group,
 	tone_indices:      [6]u16,
 	tone_count:        int,
+	pack:              [PACK_MAX]u16,
+	pack_count:        int,
+	pack_rev:          u32,
 	width:             i32,
 	height:            i32,
 	scale_permille:    i32,
@@ -223,7 +232,21 @@ picker_handle_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 			sel := clamp(p.tone_picker.selected, 0, max(0, p.tone_count - 1))
 			copy_idx := p.tone_indices[sel] if p.tone_count > 0 else u16(0)
 			_ = ui.tone_picker_close(&p.tone_picker)
-			return Picker_Action{kind = .Copy, copy_index = copy_idx}
+			if ke, is_key := ev.(ui.Key_Event); is_key && ke.ctrl {
+				st_dmg := stage_emoji(p, copy_idx)
+				act := Picker_Action{kind = .Redraw}
+				add_damage(&act, t_dmg)
+				add_damage(&act, st_dmg)
+				return act
+			}
+			if p.pack_count > 0 {
+				if p.pack_count < PACK_MAX {
+					p.pack[p.pack_count] = copy_idx
+					p.pack_count += 1
+				}
+				return make_copy_action(p, copy_idx)
+			}
+			return make_copy_action(p, copy_idx)
 		case .Closed, .Moved:
 			act := Picker_Action{kind = .Redraw}
 			add_damage(&act, t_dmg)
@@ -244,6 +267,14 @@ picker_handle_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 				add_damage(&act, sd)
 				add_damage(&act, p.grid.bounds)
 				add_damage(&act, p.status.bounds)
+				return act
+			}
+			if p.pack_count > 0 {
+				p.pack_count = 0
+				p.pack_rev += 1
+				st_dmg := update_status(p)
+				act := Picker_Action{kind = .Redraw}
+				add_damage(&act, st_dmg)
 				return act
 			}
 			return Picker_Action{kind = .Close}
@@ -269,6 +300,14 @@ picker_handle_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 				add_damage(&act, s_dmg)
 				add_damage(&act, p.grid.bounds)
 				add_damage(&act, p.status.bounds)
+				return act
+			}
+			if e.key == .Backspace && len(ui.search_field_text(&p.search)) == 0 && p.pack_count > 0 {
+				p.pack_count -= 1
+				p.pack_rev += 1
+				st_dmg := update_status(p)
+				act := Picker_Action{kind = .Redraw}
+				add_damage(&act, st_dmg)
 				return act
 			}
 			return Picker_Action{kind = .None}
@@ -448,7 +487,18 @@ handle_grid_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 			return Picker_Action{kind = .None}
 		}
 		idx := p.filtered[clamp(p.grid.selected, 0, len(p.filtered) - 1)]
-		return Picker_Action{kind = .Copy, copy_index = idx}
+		return make_copy_action(p, idx)
+	case .Secondary_Activated:
+		if len(p.filtered) == 0 {
+			return Picker_Action{kind = .None}
+		}
+		idx := p.filtered[clamp(p.grid.selected, 0, len(p.filtered) - 1)]
+		st_dmg := stage_emoji(p, idx)
+		act := Picker_Action{kind = .Redraw}
+		add_damage(&act, g_d1)
+		add_damage(&act, g_d2)
+		add_damage(&act, st_dmg)
+		return act
 	case .Variant_Requested:
 		if len(p.filtered) == 0 {
 			return Picker_Action{kind = .None}
@@ -491,13 +541,45 @@ handle_grid_event :: proc(p: ^Picker, ev: ui.Event) -> Picker_Action {
 }
 
 @(private)
+make_copy_action :: proc(p: ^Picker, single_idx: u16) -> Picker_Action {
+	act := Picker_Action{kind = .Copy}
+	if p.pack_count > 0 {
+		n := min(p.pack_count, PACK_MAX)
+		for i in 0 ..< n {
+			act.copy_indices[i] = p.pack[i]
+		}
+		act.copy_count = n
+		act.copy_index = act.copy_indices[0]
+		return act
+	}
+	act.copy_count = 1
+	act.copy_indices[0] = single_idx
+	act.copy_index = single_idx
+	return act
+}
+
+@(private)
+stage_emoji :: proc(p: ^Picker, idx: u16) -> canvas.Rect {
+	if p.pack_count < PACK_MAX {
+		p.pack[p.pack_count] = idx
+		p.pack_count += 1
+		p.pack_rev += 1
+	}
+	return update_status(p)
+}
+
+@(private)
 update_status :: proc(p: ^Picker) -> canvas.Rect {
+	if p.pack_count > 0 {
+		slot_px := clamp(p.status.bounds.h - 6, i32(12), i32(PACK_TILE_MAX))
+		return ui.status_bar_set_items(&p.status, p.pack_count, slot_px, "Enter insert · Bksp pop", p.pack_rev)
+	}
 	if len(p.filtered) == 0 {
 		return ui.status_bar_set(&p.status, "No matching emoji", "Esc close")
 	}
 	idx := p.filtered[clamp(p.grid.selected, 0, len(p.filtered) - 1)]
 	title := emoji.name(idx)
-	hint := "Enter copy · Shift+Enter tone" if emoji.has_skin_tones(idx) else "Enter copy · Tab group"
+	hint := "Enter insert · Shift+Enter tone" if emoji.has_skin_tones(idx) else "Enter insert · Ctrl+Enter pack"
 	return ui.status_bar_set(&p.status, title, hint)
 }
 
@@ -516,7 +598,7 @@ paint_region :: proc(p: ^Picker, c: ^canvas.Canvas, eng: ^text.Engine, clip_rect
 	ui.tab_bar_draw(&p.tabs, c, eng, &p.theme, draw_tab_icon, &tab_ctx)
 	grid_ctx := Cell_Draw_Ctx{p = p, eng = eng, tone = false}
 	ui.grid_draw(&p.grid, c, &p.theme, draw_emoji_cell, &grid_ctx)
-	ui.status_bar_draw(&p.status, c, eng, &p.theme)
+	ui.status_bar_draw(&p.status, c, eng, &p.theme, draw_pack_item, &tab_ctx)
 	if p.tone_picker.open {
 		tone_ctx := Cell_Draw_Ctx{p = p, eng = eng, tone = true}
 		ui.tone_picker_draw(&p.tone_picker, c, &p.theme, draw_emoji_cell, &tone_ctx)
@@ -602,6 +684,76 @@ draw_tab_icon :: proc(
 	tx := tab_r.x + (tab_r.w - tw) / 2
 	ty := tab_r.y + (tab_r.h - th) / 2
 	canvas.blend_bitmap(c, tx, ty, pixels, tw, th, tw)
+}
+
+@(private)
+draw_pack_item :: proc(c: ^canvas.Canvas, slot: canvas.Rect, index: int, user: rawptr) {
+	ctx := (^Cell_Draw_Ctx)(user)
+	p := ctx.p
+	if index < 0 || index >= p.pack_count {
+		return
+	}
+	emoji_idx := p.pack[index]
+	pixels, tw, th, ok := tiles_get_or_decode(
+		&p.tiles,
+		ctx.eng,
+		int(emoji_idx),
+		emoji.seq(emoji_idx),
+		p.theme.emoji_px,
+		p.tiles.tile_px,
+	)
+	if !ok || tw <= 0 || th <= 0 {
+		return
+	}
+	dw := min(slot.w, i32(PACK_TILE_MAX))
+	dh := min(slot.h, i32(PACK_TILE_MAX))
+	if dw <= 0 || dh <= 0 {
+		return
+	}
+	if tw <= dw && th <= dh {
+		tx := slot.x + (slot.w - tw) / 2
+		ty := slot.y + (slot.h - th) / 2
+		canvas.blend_bitmap(c, tx, ty, pixels, tw, th, tw)
+		return
+	}
+	// Downsample cached tile with integer area averaging (zero heap alloc, zero libm).
+	scaled: [PACK_TILE_MAX * PACK_TILE_MAX]u32
+	for y in 0 ..< dh {
+		sy0 := (y * th) / dh
+		sy1 := max(sy0 + 1, ((y + 1) * th) / dh)
+		if sy1 > th {
+			sy1 = th
+		}
+		for x in 0 ..< dw {
+			sx0 := (x * tw) / dw
+			sx1 := max(sx0 + 1, ((x + 1) * tw) / dw)
+			if sx1 > tw {
+				sx1 = tw
+			}
+			a_sum, r_sum, g_sum, b_sum, cnt: u32
+			for sy in sy0 ..< sy1 {
+				row := sy * tw
+				for sx in sx0 ..< sx1 {
+					px := pixels[row + sx]
+					a_sum += (px >> 24) & 0xff
+					r_sum += (px >> 16) & 0xff
+					g_sum += (px >> 8) & 0xff
+					b_sum += px & 0xff
+					cnt += 1
+				}
+			}
+			if cnt > 0 {
+				a := a_sum / cnt
+				r := r_sum / cnt
+				g := g_sum / cnt
+				b := b_sum / cnt
+				scaled[y * dw + x] = (a << 24) | (r << 16) | (g << 8) | b
+			}
+		}
+	}
+	tx := slot.x + (slot.w - dw) / 2
+	ty := slot.y + (slot.h - dh) / 2
+	canvas.blend_bitmap(c, tx, ty, scaled[:dw * dh], dw, dh, dw)
 }
 
 @(private)

@@ -177,12 +177,23 @@ run :: proc() -> int {
 			case .Close:
 				return 0
 			case .Copy:
-				seq := emoji.seq(act.copy_index)
-				if err := gui.copy_to_clipboard(&win, seq); err != nil {
+				pack_buf: [PACK_MAX * 64]u8
+				pack_len := 0
+				now_unix := time.to_unix_seconds(time.now())
+				for k in 0 ..< act.copy_count {
+					idx := act.copy_indices[k]
+					s := emoji.seq(idx)
+					if pack_len + len(s) <= len(pack_buf) {
+						copy(pack_buf[pack_len:], s)
+						pack_len += len(s)
+					}
+					usage.record(&p.store, idx, now_unix, arena_alloc)
+				}
+				copy_text := string(pack_buf[:pack_len])
+				if err := gui.copy_to_clipboard(&win, copy_text); err != nil {
 					_, _ = os.write_string(os.stderr, "omoji: clipboard copy failed\n")
 					return 1
 				}
-				usage.record(&p.store, act.copy_index, time.to_unix_seconds(time.now()), arena_alloc)
 				if has_usage_path {
 					_ = usage.save_atomic(&p.store, usage_path)
 				}
@@ -191,6 +202,7 @@ run :: proc() -> int {
 					eng_loaded = false
 				}
 				gui.close_window_keep_clipboard(&win)
+				_ = bridge_insert(copy_text)
 				if len(tile_cache_path) > 0 {
 					tiles_save_atomic(&p.tiles, tile_cache_path)
 					tile_cache_path = ""

@@ -1,5 +1,6 @@
 package setup
 
+import "core:os"
 import "core:testing"
 
 @(test)
@@ -82,4 +83,35 @@ test_parse_passwd_user :: proc(t: ^testing.T) {
 
 	_, _, missing := parse_passwd_user(sample, "nobody-here")
 	testing.expect(t, !missing)
+}
+
+@(test)
+test_gnome_extension_files_lifecycle :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	tmp_dir, err := os.make_directory_temp("", "omoji-ext-test-*", context.allocator)
+	testing.expect_value(t, err, nil)
+	defer {
+		_ = os.remove_all(tmp_dir)
+		delete(tmp_dir)
+	}
+
+	st1, ok1 := install_gnome_extension_files(tmp_dir)
+	testing.expect(t, ok1)
+	testing.expect_value(t, st1, Gnome_Ext_State.Installed)
+
+	st2, ok2 := install_gnome_extension_files(tmp_dir)
+	testing.expect(t, ok2)
+	testing.expect_value(t, st2, Gnome_Ext_State.Unchanged)
+
+	js_path, jerr := os.join_path({tmp_dir, "extension.js"}, context.temp_allocator)
+	testing.expect_value(t, jerr, nil)
+	testing.expect_value(t, os.write_entire_file(js_path, transmute([]byte)string("stale")), nil)
+
+	st3, ok3 := install_gnome_extension_files(tmp_dir)
+	testing.expect(t, ok3)
+	testing.expect_value(t, st3, Gnome_Ext_State.Updated)
+
+	testing.expect(t, remove_gnome_extension_files(tmp_dir))
+	testing.expect(t, !os.exists(tmp_dir))
+	testing.expect(t, remove_gnome_extension_files(tmp_dir))
 }

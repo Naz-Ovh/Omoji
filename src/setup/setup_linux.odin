@@ -179,6 +179,11 @@ setup_gnome :: proc(binding, cmd: string, remove: bool) -> int {
 			return 1
 		}
 		_ = run_cmd_ok({"gsettings", "reset-recursively", entry_spec})
+		if remove_gnome_extension() {
+			write_out("omoji setup: removed GNOME extension ")
+			write_out(GNOME_EXT_UUID)
+			write_out("\n")
+		}
 		write_out("omoji setup: removed GNOME shortcut\n")
 		return 0
 	}
@@ -200,6 +205,20 @@ setup_gnome :: proc(binding, cmd: string, remove: bool) -> int {
 	write_out(" -> ")
 	write_out(cmd)
 	write_out("\n")
+	if ext_state, ext_ok := install_gnome_extension(); ext_ok {
+		write_out("omoji setup: GNOME extension ")
+		write_out(GNOME_EXT_UUID)
+		switch ext_state {
+		case .Unchanged:
+			write_out(" already up to date\n")
+		case .Installed:
+			write_out(" installed (log out and back in to load)\n")
+		case .Updated:
+			write_out(" updated (log out and back in to reload)\n")
+		}
+	} else {
+		write_err("omoji setup: failed to install GNOME extension omoji@omoji\n")
+	}
 	return 0
 }
 
