@@ -9,13 +9,13 @@
 		<span class={['line', { leaving }]}>
 			<span class="text">{message}</span>
 			{#each inserted as id, i (i)}
-				<span class="landed" style="--order:{i}"><Emoji {id} size={24} /></span>
+				<span class="landed" style="--order:{i}"><Emoji {id} size={29} /></span>
 			{/each}
 			<span class="caret"></span>
 		</span>
 	{/key}
 	<span class="send">
-		<svg viewBox="0 0 16 16" width="16" height="16">
+		<svg viewBox="0 0 16 16" width="19" height="19">
 			<path d="M8 13V3.5M4 7l4-4 4 4" />
 		</svg>
 	</span>
@@ -26,13 +26,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: 58px;
-		padding: 0 9px 0 18px;
+		height: 70px;
+		padding: 0 11px 0 22px;
 		border: 1px solid var(--line);
 		border-radius: var(--r-m);
 		background: var(--white);
 		box-shadow: var(--lift);
-		font-size: 17px;
+		font-size: 20.5px;
 		font-weight: 500;
 	}
 
@@ -53,7 +53,7 @@
 
 	.caret {
 		width: 2px;
-		height: 22px;
+		height: 27px;
 		margin-left: 2px;
 		background: var(--amber-600);
 	}
@@ -66,8 +66,8 @@
 	.send {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: 48px;
+		height: 48px;
 		border-radius: var(--r-s);
 		background: var(--ink);
 		color: var(--white);

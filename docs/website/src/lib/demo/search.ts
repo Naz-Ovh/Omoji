@@ -1,4 +1,4 @@
-// Port of the ranking in src/emoji/search.odin.
+// The ranking of src/emoji/search.odin, without the plurals, typos and aliases that no scene uses.
 import { emoji } from '../emoji/sprite';
 
 export type Usage = Readonly<Record<number, number>>;
@@ -29,13 +29,13 @@ export function search(query: string, usage: Usage): number[] {
 	return hits.map((hit) => hit.id);
 }
 
-/** Lists a tab: tab 0 is Frequent, the rest are Unicode groups. */
-export function filterTab(tab: number, usage: Usage): number[] {
-	if (tab === 0) {
+/** Lists a group: 0 is Recent, cut to one screen of `limit` emoji, and the rest are Unicode groups. */
+export function listGroup(group: number, usage: Usage, limit: number): number[] {
+	if (group === 0) {
 		return Object.keys(usage)
 			.map(Number)
 			.sort((a, b) => usage[b] - usage[a] || a - b)
-			.slice(0, 64);
+			.slice(0, limit);
 	}
-	return emoji.filter((record) => record.base === record.id && record.group === tab - 1).map((record) => record.id);
+	return emoji.filter((record) => record.base === record.id && record.group === group - 1).map((record) => record.id);
 }

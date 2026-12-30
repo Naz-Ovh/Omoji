@@ -20,11 +20,13 @@ const RHYTHM = [150, 115, 175, 130, 195, 120, 160];
 const openChord: Chord = { caps: ['Super', 'E'], label: 'Open the picker' };
 
 export class Director {
-	picker = $state.raw(new Picker(seedUsage()));
+	picker = $state.raw(new Picker(seedUsage(), scenes[0].theme));
 	message = $state(scenes[0].message);
 	inserted = $state<number[]>([]);
 	chord = $state.raw<Chord>(openChord);
 	pressed = $state(false);
+	/** The message field has moved up, so the popup has room to appear the moment its shortcut goes down. */
+	raised = $state(false);
 	/** True while one scene fades out before the next one loads. */
 	leaving = $state(false);
 
@@ -90,7 +92,10 @@ export class Director {
 		}
 		const chord = step.kind === 'open' ? openChord : { caps: step.caps, label: step.label };
 		const pace = step.kind === 'open' ? { lead: 150, hold: 450 } : step.quick ? QUICK : STEADY;
-		this.#beat(pace.lead, () => (this.chord = chord));
+		this.#beat(pace.lead, () => {
+			this.chord = chord;
+			if (step.kind === 'open') this.raised = true;
+		});
 		const press = () => {
 			this.pressed = true;
 			if (step.kind === 'open') this.picker.reopen();
@@ -102,15 +107,18 @@ export class Director {
 
 	#send(input: KeyInput) {
 		const outcome = this.picker.handleKey(input);
-		if (outcome.type === 'insert') this.inserted.push(...outcome.ids);
+		if (outcome.type !== 'insert') return;
+		this.inserted.push(...outcome.ids);
+		this.raised = false;
 	}
 
 	#load(scene: Scene) {
-		this.picker = new Picker(seedUsage());
+		this.picker = new Picker(seedUsage(), scene.theme);
 		this.message = scene.message;
 		this.inserted = [];
 		this.chord = openChord;
 		this.pressed = false;
+		this.raised = false;
 		this.leaving = false;
 	}
 }

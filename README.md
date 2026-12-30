@@ -24,6 +24,18 @@
 
 Press **Super+E**, search, hit **Enter**, and move on. There is no background daemon: `omoji` launches on demand, shows floating Islands pieces over a transparent surface in under `20 ms`, and exits when you are done.
 
+<p align="center">
+  <img src="docs/screenshots/graphite.webp" alt="The omoji popup in the dark Graphite theme, showing recent emoji" width="49%">
+  <img src="docs/screenshots/porcelain.webp" alt="The omoji popup in the light Porcelain theme, showing recent emoji" width="49%">
+</p>
+<p align="center">Two themes: Graphite, the default, and Porcelain.</p>
+
+<p align="center">
+  <img src="docs/screenshots/collect.webp" alt="A search for heart, with three collected emoji and the Insert button below the grid" width="49%">
+  <img src="docs/screenshots/skin-tone.webp" alt="The skin tone row in the search bar, with every person in the grid shown in the chosen tone" width="49%">
+</p>
+<p align="center">Collect several emoji and insert them together, or change the skin tone of all of them at once.</p>
+
 ## Get started
 
 Install the latest release with one command:

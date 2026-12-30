@@ -13,8 +13,8 @@ export interface Emoji {
 }
 
 export const emoji: readonly Emoji[] = build();
-/** Tab order of the app: Frequent first, then the Unicode groups. */
-export const tabNames = ['Frequent', ...data.groups];
+/** Group order of the app: Recent first, then the Unicode groups. */
+export const groupNames = ['Recent', ...data.groups];
 
 function build(): Emoji[] {
 	const records: Emoji[] = data.base.map((entry, id) => {
@@ -54,3 +54,6 @@ export function tileStyle(id: number): string {
 export function heroStyle(char: string): string {
 	return position(data.hero.chars.indexOf(char) * data.hero.tile, data.hero.top, data.hero.tile);
 }
+
+/** The variant of a base emoji in a skin tone from 0 to 5, or the emoji itself when it takes none. */
+export const withTone = (id: number, tone: number): number => emoji[id].tones[tone] ?? id;

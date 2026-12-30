@@ -9,7 +9,7 @@
 		{#each chord.caps as cap, i (i)}
 			<kbd class={{ pressed }}>
 				{#if cap === '→'}
-					<svg viewBox="0 0 16 16" width="15" height="15">
+					<svg viewBox="0 0 16 16" width="18" height="18">
 						<path d="M3 8h9.5M9 4l4 4-4 4" />
 					</svg>
 				{:else}
@@ -26,8 +26,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 14px;
-		height: 48px;
+		gap: 17px;
+		height: 58px;
+		margin-top: 8px;
 		transition: opacity 0.3s ease;
 	}
 
@@ -37,20 +38,20 @@
 
 	.caps {
 		display: flex;
-		gap: 8px;
+		gap: 10px;
 	}
 
 	kbd {
 		display: grid;
 		place-items: center;
-		min-width: 46px;
-		height: 44px;
-		padding: 0 14px;
+		min-width: 55px;
+		height: 53px;
+		padding: 0 17px;
 		border: 1px solid var(--line);
 		border-radius: var(--r-s);
 		background: var(--white);
 		box-shadow: var(--lift);
-		font: 600 0.9375rem var(--font);
+		font: 600 1.125rem var(--font);
 		transition:
 			transform 0.12s var(--ease-out),
 			background-color 0.12s ease,
@@ -65,7 +66,7 @@
 
 	.label {
 		color: var(--muted);
-		font-size: 0.9375rem;
+		font-size: 1.125rem;
 		font-weight: 500;
 	}
 

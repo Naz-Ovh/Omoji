@@ -2,12 +2,12 @@
 	import { inView } from './inview';
 
 	// Measured release-build figures; keep in step with the Performance table in the repository README.
-	const LAUNCH_MS = 18.4;
+	const LAUNCH_MS = 8.4;
 	const BUDGET_MS = 20;
 	const facts = [
 		{ label: 'CPU while open and idle', value: '0.00%' },
-		{ label: 'Memory in use', value: '9.27 MB' },
-		{ label: 'The whole binary', value: '1.3 MB' }
+		{ label: 'Memory in use', value: '9.48 MB' },
+		{ label: 'The whole binary', value: '1.38 MB' }
 	];
 	const bars = Array.from({ length: BUDGET_MS }, (_, ms) => Math.max(0, Math.min(1, LAUNCH_MS - ms)));
 

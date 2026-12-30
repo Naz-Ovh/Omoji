@@ -3,10 +3,10 @@
 
 	// Each tile sits in a side gutter: `side` picks the gutter, `top` the height within the stage.
 	const tiles = [
-		{ char: '😂', side: -1, top: '15%', tilt: -10, away: 74 },
-		{ char: '❤️', side: -1, top: '68%', tilt: 8, away: 100 },
-		{ char: '🚀', side: 1, top: '29%', tilt: 9, away: 96 },
-		{ char: '🦊', side: 1, top: '80%', tilt: -8, away: 68 }
+		{ char: '😂', side: -1, top: '15%', tilt: -10, away: 66 },
+		{ char: '❤️', side: -1, top: '68%', tilt: 8, away: 58 },
+		{ char: '🚀', side: 1, top: '29%', tilt: 9, away: 64 },
+		{ char: '🦊', side: 1, top: '80%', tilt: -8, away: 54 }
 	];
 	const radii = [210, 300, 400, 510];
 </script>
@@ -77,7 +77,7 @@
 		}
 	}
 
-	@container stage (max-width: 510px) {
+	@container stage (max-width: 560px) {
 		.tile {
 			display: none;
 		}

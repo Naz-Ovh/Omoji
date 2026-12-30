@@ -38,7 +38,7 @@ export const shortcuts: Shortcut[] = [
 	{ keys: ['Super', 'E'], name: 'Open', action: 'Open the picker. Press it again to close.' },
 	{ keys: ['Left', 'Up', 'Down', 'Right'], name: 'Move', action: 'Move through the grid.' },
 	{ keys: ['Tab'], name: 'Category', action: 'Next category. Add Shift to go back.' },
-	{ keys: ['Shift', 'Enter'], name: 'Skin tone', action: 'Pick a skin tone.' },
+	{ keys: ['Shift', 'Enter'], name: 'Skin tone', action: 'Change the skin tone of every emoji at once.' },
 	{ keys: ['Ctrl', 'Enter'], name: 'Collect', action: 'Collect up to 16 emoji, then insert them together.' },
 	{ keys: ['Backspace'], name: 'Undo', action: 'Drop the last one you collected.' },
 	{ keys: ['Enter'], name: 'Insert', action: 'Insert it, and copy it to the clipboard.' },

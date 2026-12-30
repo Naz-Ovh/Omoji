@@ -36,7 +36,7 @@ Both scripts need `google-chrome` (override with `CHROME=`). Their output is com
 
 ```sh
 pnpm run emoji # src/lib/emoji/sprite.webp and data.json, from ../../data/unicode
-pnpm run og    # static/share.png and static/apple-touch-icon.png, from ../brand
+pnpm run og    # static/share.png and static/apple-touch-icon.png, from ../brand and ../screenshots
 ```
 
 `pnpm run emoji` also needs the Noto Color Emoji font installed.
@@ -54,7 +54,9 @@ The first screen has the headline and install command on the left and a self-pla
 
 `src/lib/stage/scenes.ts` holds the demo's script as data, and `director.svelte.ts` plays it.
 Under reduced motion the demo stays on its first frame, which is also what the prerendered HTML shows.
+Each scene names the popup theme it shows.
 A scene may only use emoji listed in `scripts/emoji-selection.mjs`; skin tones exist only for those in `TONED`.
 
-`src/lib/demo/picker.svelte.ts` and `search.ts` mirror `src/picker/picker.odin` and `src/emoji/search.odin`.
+`src/lib/demo/` draws the popup with the app's own sizes. Its colours come from `src/ui/theme.odin` and its icons from `src/ui/icons.odin`.
+`picker.svelte.ts` and `search.ts` follow `src/picker/` and `src/emoji/search.odin`, as far as the scenes need them.
 Update them when the app's behaviour changes.

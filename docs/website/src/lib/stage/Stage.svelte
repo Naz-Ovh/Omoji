@@ -36,13 +36,13 @@
 <div class={['stage', { paused: !playing }]}>
 	<p class="visually-hidden">
 		Animated demonstration: Super+E opens the omoji picker over a message field, typing filters the emoji, and Enter
-		inserts the selection. Ctrl+Enter collects several emoji, and Shift+Enter picks a skin tone.
+		inserts the selection. Ctrl+Enter collects several emoji, and Shift+Enter changes the skin tone of all of them.
 	</p>
 
 	<div class="scenery" aria-hidden="true" inert>
 		<Backdrop />
 		<div class="rig">
-			<div class={['message', { resting: !director.picker.open }]}>
+			<div class={['message', { resting: !director.raised }]}>
 				<Composer message={director.message} inserted={director.inserted} leaving={director.leaving} />
 			</div>
 			<div class={['popup', { open: director.picker.open }]}>
@@ -63,7 +63,6 @@
 
 <style>
 	.stage {
-		--column: calc(356px * var(--rig, 1));
 		position: relative;
 		container: stage / inline-size;
 	}
@@ -72,7 +71,12 @@
 		--play-state: paused;
 	}
 
+	/* The popup keeps the app's own pixel sizes, and --zoom fits it beside the headline. */
 	.scenery {
+		--zoom: calc(0.82 * var(--rig, 1));
+		--columns: 9;
+		--popup: calc(var(--columns) * 48px + 98px);
+		--column: calc(var(--popup) * var(--zoom));
 		position: relative;
 		display: grid;
 		justify-items: center;
@@ -82,45 +86,65 @@
 	.rig {
 		position: relative;
 		display: grid;
-		gap: 10px;
-		width: min(356px, 100%);
-		zoom: var(--rig, 1);
+		gap: 12px;
+		width: var(--popup);
+		zoom: var(--zoom);
 	}
 
-	/* With the picker closed the field rests mid-stage, and rises to make room as it opens. */
+	/* With the picker closed the field rests mid-stage, and makes room just before the shortcut goes down. */
 	.message {
 		position: relative;
 		z-index: 1;
-		transition: transform 0.55s var(--ease-out);
+		transition: transform 0.42s var(--ease-out);
 	}
 
 	.message.resting {
-		transform: translateY(148px) scale(1.05);
-		transition-delay: 0.08s;
+		transform: translateY(196px) scale(1.05);
+		transition: transform 0.55s var(--ease-out) 0.08s;
 	}
 
+	/* As in the app, the popup appears at once and only its closing is animated. */
 	.popup {
-		margin-bottom: 12px;
-		border-radius: var(--r-m);
-		box-shadow: 0 30px 60px -24px rgb(24 24 27 / 0.5);
-		transform-origin: 50% 0;
+		height: 448px;
 		opacity: 0;
-		transform: translateY(-14px) scale(0.93);
+		transform: translateY(14px);
 		visibility: hidden;
 		transition:
-			opacity 0.2s ease,
-			transform 0.24s ease,
-			visibility 0s 0.24s;
+			opacity 0.085s ease-in,
+			transform 0.085s ease-in,
+			visibility 0s 0.085s;
 	}
 
 	.popup.open {
 		opacity: 1;
 		transform: none;
 		visibility: visible;
-		transition:
-			opacity 0.2s ease 0.1s,
-			transform 0.5s var(--spring) 0.1s,
-			visibility 0s 0.1s;
+		transition: none;
+	}
+
+	/* Narrow screens drop columns instead of shrinking the emoji. */
+	@container stage (max-width: 435px) {
+		.scenery {
+			--columns: 8;
+		}
+	}
+
+	@container stage (max-width: 395px) {
+		.scenery {
+			--columns: 7;
+		}
+	}
+
+	@container stage (max-width: 356px) {
+		.scenery {
+			--columns: 6;
+		}
+	}
+
+	@container stage (max-width: 317px) {
+		.scenery {
+			--columns: 5;
+		}
 	}
 
 	button {

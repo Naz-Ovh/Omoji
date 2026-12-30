@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Emoji from '../components/Emoji.svelte';
+	import { withTone } from '../emoji/sprite';
 	import { COLUMNS, ROWS, type Picker } from './picker.svelte';
 
 	let { picker }: { picker: Picker } = $props();
@@ -8,34 +9,46 @@
 	let visible = $derived(picker.results.slice(0, COLUMNS * ROWS));
 </script>
 
-<div class="grid">
-	{#each visible as id, index (id)}
-		<span class={{ selected: picker.selected === index }}>
-			<Emoji {id} />
-		</span>
-	{/each}
-</div>
+{#if visible.length}
+	<div class="grid">
+		{#each visible as id, index (id)}
+			<span class={{ selected: picker.selected === index }}>
+				<Emoji id={withTone(id, picker.tone)} />
+			</span>
+		{/each}
+	</div>
+{:else}
+	<p>No emoji for “{picker.query}”</p>
+{/if}
 
 <style>
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(8, 1fr);
-		grid-auto-rows: 42px;
-		align-content: start;
-		height: 210px;
-		margin: 0 10px 8px;
+		grid-template-columns: repeat(var(--columns), 48px);
+		grid-auto-rows: 48px;
+		height: 288px;
 		overflow: hidden;
 	}
 
+	/* A transparent border keeps the marked area 1px inside its cell. */
 	span {
 		display: grid;
 		place-items: center;
 		border: 1px solid transparent;
-		border-radius: var(--r-s);
+		border-radius: 4px;
+		background-clip: padding-box;
 	}
 
 	.selected {
-		border-color: var(--accent);
-		background: var(--selected);
+		background: var(--selected) padding-box;
+		box-shadow: var(--selected-edge);
+	}
+
+	p {
+		display: grid;
+		place-items: center;
+		height: 288px;
+		color: var(--muted-text);
+		font-size: 14px;
 	}
 </style>
