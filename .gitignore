@@ -33,6 +33,10 @@
 .env
 .env.*
 .claude/settings.local.json
+.agent/skills
+.claude/skills
+.codex
+.gemini
 
 # Lefthook per-developer overrides
 lefthook-local.yml
