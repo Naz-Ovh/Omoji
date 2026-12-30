@@ -41,10 +41,10 @@ Press **Super+E**, search, hit **Enter**, and move on. There is no background da
 Install the latest release with one command:
 
 ```sh
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh
+curl -fsSL https://omoji.naz.ovh/install | sh
 ```
 
-The installer downloads the latest `linux-amd64` release, installs it to `~/.local/bin/omoji`, and runs `omoji setup` automatically:
+The link redirects to `install.sh` from the latest GitHub release. The installer downloads the latest `linux-amd64` release, installs it to `~/.local/bin/omoji`, and runs `omoji setup` automatically:
 
 - **GNOME (Wayland):** binds **Super+E** and installs the embedded `omoji@omoji` Shell extension for direct emoji insertion and snappy popup transitions. Log out and back in once so GNOME Shell loads it.
 - **KDE, Hyprland, Sway, Niri:** run `omoji setup` to configure or print the ready-to-paste keybinding snippet for your desktop.
@@ -52,9 +52,9 @@ The installer downloads the latest `linux-amd64` release, installs it to `~/.loc
 Pass flags to the installer after `sh -s --`:
 
 ```sh
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --system
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --version 1.0.0
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --uninstall
+curl -fsSL https://omoji.naz.ovh/install | sh -s -- --system
+curl -fsSL https://omoji.naz.ovh/install | sh -s -- --version 1.0.0
+curl -fsSL https://omoji.naz.ovh/install | sh -s -- --uninstall
 ```
 
 ## Usage
@@ -150,6 +150,6 @@ For distro-managed packages (`.deb`, `.rpm`, `.pkg.tar.zst`), `omoji uninstall` 
 You can also uninstall via `install.sh`:
 
 ```sh
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --uninstall
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --system --uninstall
+curl -fsSL https://omoji.naz.ovh/install | sh -s -- --uninstall
+curl -fsSL https://omoji.naz.ovh/install | sh -s -- --system --uninstall
 ```

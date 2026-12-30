@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { installCommand } from '../links';
 
-	// Two lines break cleanly before the path. The break is soft, so a manual selection stays one command.
-	const cut = installCommand.indexOf('/releases/');
-	const pieces = [installCommand.slice(0, cut), installCommand.slice(cut)];
+	// A narrow box breaks before the address. The break is soft, so a manual selection stays one command.
+	const cut = installCommand.indexOf(' https://');
+	const pieces = [installCommand.slice(0, cut), installCommand.slice(cut + 1)];
 
 	let feedback = $state<'idle' | 'copied' | 'failed'>('idle');
 	let code = $state<HTMLElement>();
@@ -25,7 +25,7 @@
 
 <div class="install">
 	<div class="block">
-		<code bind:this={code}><span>{pieces[0]}</span><wbr /><span>{pieces[1]}</span></code>
+		<code bind:this={code}><span>{pieces[0]}</span> <span>{pieces[1]}</span></code>
 		<button type="button" onclick={copy} aria-label="Copy the install command">
 			{feedback === 'copied' ? 'Copied' : 'Copy'}
 		</button>
@@ -60,8 +60,8 @@
 	code {
 		flex: 1;
 		min-width: 0;
-		/* The longer half is 43 characters of about 0.6em each. */
-		font-size: min(0.9375rem, (100cqi - 152px) / 26.5);
+		/* The address half is 34 characters of about 0.6em each. */
+		font-size: min(0.9375rem, (100cqi - 152px) / 21);
 		line-height: 1.8;
 	}
 
@@ -96,6 +96,13 @@
 		font-size: 0.875rem;
 	}
 
+	/* Wide enough for all 46 characters on one line. */
+	@container (min-width: 520px) {
+		code {
+			font-size: min(0.9375rem, (100cqi - 152px) / 28.4);
+		}
+	}
+
 	@container (max-width: 459px) {
 		.block {
 			flex-direction: column;
@@ -106,7 +113,7 @@
 
 		code {
 			padding: 0 4px;
-			font-size: min(0.875rem, (100cqi - 34px) / 26.5);
+			font-size: min(0.875rem, (100cqi - 34px) / 21);
 		}
 
 		button {

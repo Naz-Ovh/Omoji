@@ -24,11 +24,11 @@ just site-deploy            # build and publish to https://omoji.naz.ovh
 ```
 
 This runs Cloudflare's `cf` CLI through `pnpm dlx`. Sign in once with `pnpm dlx cf auth login`.
-If your login has several accounts, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns `naz.ovh`.
 
-`cloudflare.config.ts` sets the name, domain and 404 handling. The site is an assets-only Worker, so no server code runs.
+`cloudflare.config.ts` sets the account, name, domain and 404 handling. The site is an assets-only Worker, so no server code runs.
 The search and social tags are in `src/lib/components/Seo.svelte`. The domain is set in `src/lib/links.ts`, `cloudflare.config.ts`, `static/robots.txt` and `static/sitemap.xml`.
-Response headers are in `static/_headers`. The 404 page is prerendered from `src/routes/404`.
+Response headers are in `static/_headers`.
+`static/_redirects` sends `/install` to `install.sh` of the latest GitHub release, so a new release needs no website change. The 404 page is prerendered from `src/routes/404`.
 
 ## Generated assets
 
