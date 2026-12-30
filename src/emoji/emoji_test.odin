@@ -121,6 +121,27 @@ test_skin_tone_variants :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_base_index :: proc(t: ^testing.T) {
+	wave_idx, ok_wave := find_seq("👋")
+	testing.expect(t, ok_wave)
+	testing.expect_value(t, base_index(wave_idx), wave_idx)
+
+	variants: [6]u16
+	n := tone_variants(wave_idx, &variants)
+	testing.expect_value(t, n, 6)
+	for tone in 1 ..= 5 {
+		testing.expect_value(t, base_index(variants[tone]), wave_idx)
+	}
+
+	smile_idx, ok_smile := find_seq("😀")
+	testing.expect(t, ok_smile)
+	testing.expect_value(t, base_index(smile_idx), smile_idx)
+
+	oob := u16(count() + 10)
+	testing.expect_value(t, base_index(oob), oob)
+}
+
+@(test)
 test_filter_group_and_coverage_mask :: proc(t: ^testing.T) {
 	out: [512]u16
 	n := filter_group(.Smileys, nil, nil, 0, out[:])

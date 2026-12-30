@@ -48,6 +48,9 @@ Window :: struct {
 	height:              i32,
 	logical_w:           i32,
 	logical_h:           i32,
+	content_w:           i32,
+	content_h:           i32,
+	margins:             Window_Margins,
 	pending_logical_w:   i32,
 	pending_logical_h:   i32,
 	scale_permille:      i32,
@@ -128,10 +131,12 @@ open :: proc(w: ^Window, cfg: Window_Config) -> Error {
 	if w.scale_permille <= 0 {
 		w.scale_permille = 1000
 	}
-	w.logical_w = cfg.logical_w
-	w.logical_h = cfg.logical_h
-	w.width = scale_dim(cfg.logical_w, w.scale_permille)
-	w.height = scale_dim(cfg.logical_h, w.scale_permille)
+	w.margins = cfg.margins
+	w.content_w = cfg.logical_w
+	w.content_h = cfg.logical_h
+	w.logical_w, w.logical_h = surface_size_from_content(w.content_w, w.content_h, w.margins)
+	w.width = scale_dim(w.logical_w, w.scale_permille)
+	w.height = scale_dim(w.logical_h, w.scale_permille)
 
 	w.surface = wayland.new_id(&w.conn) or_return
 	msg: wayland.Message
@@ -169,8 +174,8 @@ open :: proc(w: ^Window, cfg: Window_Config) -> Error {
 		wayland.send(&w.conn, &msg) or_return
 
 		wayland.message_begin(&msg, w.layer_surface, ZWLR_LAYER_SURFACE_V1_REQUEST_SET_SIZE)
-		wayland.put_uint(&msg, u32(cfg.logical_w))
-		wayland.put_uint(&msg, u32(cfg.logical_h))
+		wayland.put_uint(&msg, u32(w.logical_w))
+		wayland.put_uint(&msg, u32(w.logical_h))
 		wayland.send(&w.conn, &msg) or_return
 
 		wayland.message_begin(&msg, w.layer_surface, ZWLR_LAYER_SURFACE_V1_REQUEST_SET_ANCHOR)
@@ -202,13 +207,13 @@ open :: proc(w: ^Window, cfg: Window_Config) -> Error {
 		wayland.send(&w.conn, &msg) or_return
 
 		wayland.message_begin(&msg, w.xdg_toplevel, XDG_TOPLEVEL_REQUEST_SET_MIN_SIZE)
-		wayland.put_int(&msg, cfg.logical_w)
-		wayland.put_int(&msg, cfg.logical_h)
+		wayland.put_int(&msg, w.content_w)
+		wayland.put_int(&msg, w.content_h)
 		wayland.send(&w.conn, &msg) or_return
 
 		wayland.message_begin(&msg, w.xdg_toplevel, XDG_TOPLEVEL_REQUEST_SET_MAX_SIZE)
-		wayland.put_int(&msg, cfg.logical_w)
-		wayland.put_int(&msg, cfg.logical_h)
+		wayland.put_int(&msg, w.content_w)
+		wayland.put_int(&msg, w.content_h)
 		wayland.send(&w.conn, &msg) or_return
 		w.using_layer_shell = false
 	}
@@ -221,6 +226,8 @@ open :: proc(w: ^Window, cfg: Window_Config) -> Error {
 		w.repeat_fd = tfd
 		w.repeat_open = true
 	}
+
+	set_surface_input_region(w) or_return
 
 	wayland.message_begin(&msg, w.surface, WL_SURFACE_REQUEST_COMMIT)
 	wayland.send(&w.conn, &msg) or_return
@@ -550,13 +557,16 @@ dispatch_event :: proc(w: ^Window, ev: ^wayland.Event) {
 				wayland.put_uint(&msg, serial)
 				_ = wayland.send(&w.conn, &msg)
 				if w.pending_logical_w > 0 {
-					w.logical_w = w.pending_logical_w
-					w.pending_logical_w = 0
+					w.content_w = w.pending_logical_w
 				}
 				if w.pending_logical_h > 0 {
-					w.logical_h = w.pending_logical_h
-					w.pending_logical_h = 0
+					w.content_h = w.pending_logical_h
 				}
+				w.pending_logical_w = 0
+				w.pending_logical_h = 0
+				w.logical_w, w.logical_h = surface_size_from_content(w.content_w, w.content_h, w.margins)
+				set_xdg_window_geometry(w)
+				_ = set_surface_input_region(w)
 				apply_configure(w)
 			}
 		}
@@ -587,6 +597,8 @@ dispatch_event :: proc(w: ^Window, ev: ^wayland.Event) {
 				if lh > 0 {
 					w.logical_h = i32(lh)
 				}
+				w.content_w, w.content_h = content_size_from_surface(w.logical_w, w.logical_h, w.margins)
+				_ = set_surface_input_region(w)
 				apply_configure(w)
 			}
 		} else if ev.opcode == ZWLR_LAYER_SURFACE_V1_EVENT_CLOSED {
@@ -698,6 +710,54 @@ apply_configure :: proc(w: ^Window) {
 			scale_permille = w.scale_permille,
 		},
 	)
+}
+
+// Restricts pointer input to the content rectangle inside the surface.
+@(private, require_results)
+set_surface_input_region :: proc(w: ^Window) -> Error {
+	if w.compositor == 0 || w.surface == 0 {
+		return nil
+	}
+	reg := wayland.new_id(&w.conn) or_return
+	msg: wayland.Message
+	wayland.message_begin(&msg, w.compositor, WL_COMPOSITOR_REQUEST_CREATE_REGION)
+	wayland.put_new_id(&msg, reg)
+	wayland.send(&w.conn, &msg) or_return
+
+	wayland.message_begin(&msg, reg, WL_REGION_REQUEST_ADD)
+	wayland.put_int(&msg, w.margins.left)
+	wayland.put_int(&msg, w.margins.top)
+	wayland.put_int(&msg, w.content_w)
+	wayland.put_int(&msg, w.content_h)
+	if send_err := wayland.send(&w.conn, &msg); send_err != nil {
+		send_destroy(&w.conn, reg, WL_REGION_REQUEST_DESTROY)
+		return send_err
+	}
+
+	wayland.message_begin(&msg, w.surface, WL_SURFACE_REQUEST_SET_INPUT_REGION)
+	wayland.put_object(&msg, reg)
+	if send_err := wayland.send(&w.conn, &msg); send_err != nil {
+		send_destroy(&w.conn, reg, WL_REGION_REQUEST_DESTROY)
+		return send_err
+	}
+
+	send_destroy(&w.conn, reg, WL_REGION_REQUEST_DESTROY)
+	return nil
+}
+
+// Sets the xdg_surface content geometry excluding shadow margins.
+@(private)
+set_xdg_window_geometry :: proc(w: ^Window) {
+	if w.xdg_surface == 0 {
+		return
+	}
+	msg: wayland.Message
+	wayland.message_begin(&msg, w.xdg_surface, XDG_SURFACE_REQUEST_SET_WINDOW_GEOMETRY)
+	wayland.put_int(&msg, w.margins.left)
+	wayland.put_int(&msg, w.margins.top)
+	wayland.put_int(&msg, w.content_w)
+	wayland.put_int(&msg, w.content_h)
+	_ = wayland.send(&w.conn, &msg)
 }
 
 // Sends a zero-argument destructor or release request.

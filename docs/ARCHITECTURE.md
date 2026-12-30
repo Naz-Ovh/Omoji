@@ -1,6 +1,6 @@
 # Architecture — omoji
 
-omoji is a keyboard-driven emoji picker for Wayland, written in Odin. A shortcut starts it, it shows a centered grid with a search field, and Enter copies the chosen emoji. There is no daemon: the process lives only while it is needed.
+omoji is a keyboard-driven emoji picker for Wayland, written in Odin. A shortcut starts it, it shows floating Islands pieces over a transparent surface, and Enter copies the chosen emoji. There is no daemon: the process lives only while it is needed.
 
 ---
 
@@ -13,7 +13,7 @@ Budgets are measured on one 3 GHz core, warm file cache.
 | Launch to first full frame | ≤ 20 ms |
 | CPU while open and idle | 0% |
 | CPU per key press, search included | ≤ 2 ms |
-| CPU while an arrow key is held | below opaste in the same test |
+| Warm memory (`VmRSS`) | < 10 MB |
 | Processes before the shortcut is pressed | none |
 
 - **Linux Display Server:** Wayland only. No X11 code, fallbacks, or dependencies.
@@ -33,120 +33,106 @@ One binary, one process per use:
 
 ## 3. Startup Pipeline
 
-The first frame is the budget that matters most. Steps, in order:
+Steps in order:
 
 | Step | Work | Notes |
 | --- | --- | --- |
 | 1 | Connect to Wayland, bind globals | Pure-Odin wire client via `onaz:platform/linux/wayland`, no libwayland |
-| 2 | Take the lock, read usage file | Usage gives the "Frequent" row |
-| 3 | Resolve font paths | `onaz:gfx/text` lazy `core:dynlib` loader; add font path cache fast path if `FcFontSort` pushes startup over budget |
-| 4 | Create the surface, send the first commit | Layer shell, or `xdg_toplevel` on GNOME |
-| 5 | Decode visible emoji while waiting for `configure` | Waiting costs no CPU, so decode fills the gap |
-| 6 | Draw and commit the first frame | All visible cells ready |
+| 2 | Take the lock, read config, tone, aliases, usage | Legacy toned usage entries merge into their base index on load |
+| 3 | Resolve font paths | Font path cache (`OMJF\t2`) for `Geist,Inter,sans-serif` and emoji; falls back to transient `libfontconfig.so.1` on miss |
+| 4 | Create surface, set geometry & input region, commit | Layer shell uses full surface size; `xdg_toplevel` sets `xdg_surface.set_window_geometry` to the content area |
+| 5 | Build coverage mask, filter initial group | Wait for initial `configure` |
+| 6 | Layout Islands, mmap `tiles.bin` (v3), draw & commit first frame | Clears surface to transparent, draws shadows, vertical gradient, icons, emoji |
 
-- **Font path cache:** `$XDG_CACHE_HOME/omoji/fonts` stores the emoji and UI font file paths with their size and mtime. A matching entry skips fontconfig (~6 ms). A missing or changed file falls back to fontconfig and rewrites the cache.
-- **Lazy decode:** only visible cells are decoded for the first frame. During idle time the next row below the view is decoded, so scrolling lands on ready cells.
-- **Measured costs on the dev machine** (i3-10100 at ~4.1 GHz): fontconfig emoji match ~6.5 ms; FreeType init and face open ~0.4 ms; one Noto Color Emoji glyph decode ~0.11 ms.
+- **Font path cache:** `$XDG_CACHE_HOME/omoji/fonts` (versioned header `OMJF\t2`) stores the UI and emoji font paths with size and mtime. Changing the UI font query invalidates older caches.
+- **Tile cache:** `$XDG_CACHE_HOME/omoji/tiles.bin` (`OMJT` v3, max 512 tiles) stores premultiplied emoji tiles keyed by `emoji_px`, `tile_px`, record count, and emoji font fingerprint. Category rail icons are vector strokes and are not cached as tiles.
 
-## 4. Rendering & Text
+## 4. Rendering, Shadows & Text
 
-- **Pixels & Damage:** pure CPU drawing via `onaz:gfx/canvas` into double-buffered `wl_shm` ARGB8888 buffers. We call only the drawing, blit, clip, and bounded `Damage` procs we need so Odin strips unused canvas features (paths, gradients, shadows, transforms).
-- **Text and emoji:** `onaz:gfx/text` loads fontconfig, HarfBuzz, and FreeType lazily with `core:dynlib`. It handles `FT_LOAD_COLOR` / `FT_PIXEL_MODE_BGRA` and multi-codepoint emoji sequences (ZWJ, flags, keycaps, skin tones).
-- **Emoji tile cache:** each emoji is decoded once per session, scaled to the cell size with an area filter, and stored premultiplied in the arena. Later draws are plain copies.
-- **Damage:** every redraw reports only the changed rectangles with `wl_surface.damage_buffer`. Moving the selection repaints the old and new cell.
-- **HiDPI:** `wp_fractional_scale_v1` with `wp_viewporter`; tiles are cached at the device-pixel size.
+- **Transparent surface:** ARGB8888 double-buffered `wl_shm` buffers with no opaque region. Shadow margins (`left 24`, `right 24`, `top 16`, `bottom 40` logical px) surround the content area (default `530 × 448`, full surface `578 × 504`). Input stays clipped to the content area via `wl_surface.set_input_region`.
+- **Single-sheet gradient:** one vertical surface gradient spans the full content height, computed one color per pixel row so every floating piece reads as cut from one sheet.
+- **Zero `libm` dependency:** `just release` rejects any binary referencing `libm.so`. Antialiased rounded rectangles, inner edges, circles, shadows (`draw_piece_shadow` using rounded-box SDF with smoothstep falloff, skipping the opaque piece interior), and vector icons (cubic Bézier polylines with `k = 0.55228475`) use only plain arithmetic and `math.sqrt`/`math.floor`/`math.ceil`. `canvas.fill_shadow`, `canvas.fill_rounded_rect`, and `canvas.fill_circle` are intentionally unused because they pull in `expf`/`sincosf`.
+- **Text and emoji:** `onaz:gfx/text` loads FreeType and HarfBuzz lazily with `core:dynlib`. It handles `FT_LOAD_COLOR` / `FT_PIXEL_MODE_BGRA` and multi-codepoint emoji sequences (ZWJ, flags, keycaps, skin tones). Emoji draw at `5/8` of the cell size and keep that size when selected.
+- **Damage:** every redraw clears the clip to fully transparent, repaints only the damaged rectangles (including `prev_damage` for double-buffered `wl_shm`), and reports them with `wl_surface.damage_buffer`. Moving selection without scrolling repaints the old cell, the new cell, and the search bar's right side.
+- **HiDPI:** `wp_fractional_scale_v1` with `wp_viewporter` scales layout metrics, shadow specs, icons, and emoji tiles cleanly at `1×`, `1.25×`, `1.5×`, and `2×`.
 - **No animation:** scrolling snaps by row and the caret does not blink.
-- **Minimal Onaz footprint:** import only the specific `onaz:` packages and procedures `omoji` needs so Odin's dead-code elimination keeps the binary and RSS small. Do not use `onaz:ui`'s retained tree, `onaz:ui/app`'s runner, or any timers/animations.
 
 ## 5. GUI Components
 
-Reusable widgets live in `src/ui/`, one file per component. They know nothing about emoji or Wayland and import only `onaz:gfx/canvas`, `onaz:gfx/text`, and `core:`. Keeping `src/ui/` as thin standalone components avoids `onaz:ui`'s retained tree, display list, motion, and timer machinery, guaranteeing strict damage-rect-only redraws and 0% idle CPU.
+Reusable widgets live in `src/ui/`, one file per component. They know nothing about emoji or Wayland and import only `onaz:gfx/canvas`, `onaz:gfx/text`, and `core:`. Components never paint their own island background: `src/picker/draw.odin` clears the clip, paints shadows, and paints each piece's gradient and inner edge underneath the clipped component.
 
-Every component has the same shape:
-
-```odin
-Grid :: struct { /* zero value is a valid, empty grid */ }
-
-grid_layout :: proc(g: ^Grid, bounds: Rect, cell: Size, count: int)
-grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect)
-grid_draw   :: proc(g: ^Grid, c: ^canvas.Canvas, theme: ^Theme, draw_cell: Grid_Cell_Proc, user: rawptr)
-```
-
-- **Layout** stores the rectangle and derives sizes. It does no drawing.
-- **Handle** takes one input event and returns what happened (`Moved`, `Activated`, `Changed`, `Ignored`) and the rectangle that needs repainting.
-- **Draw** paints only inside the component rectangle and the canvas clip.
-- **Parents decide.** Components never call each other. `src/picker` reads actions and updates the other components.
-
-| Component | File | Purpose |
-| --- | --- | --- |
-| Search field | `search_field.odin` | Single-line input with caret, selection and placeholder |
-| Grid | `grid.odin` | Fixed-size cells, keyboard and wheel navigation, row scrolling, selection |
-| Tab bar | `tab_bar.odin` | Category icons; jumps the grid to a section |
-| Label | `label.odin` | One line of text, clipped with an ellipsis |
-| Status bar | `status_bar.odin` | Name and shortcode of the selected item |
-| Tone picker | `tone_picker.odin` | Small row of variants for one item (skin tones) |
-| Theme | `theme.odin` | Colors, radii, spacing and font sizes for all components |
+| File | Purpose |
+| --- | --- |
+| `theme.odin` | `Theme`, `Shadow_Spec`, `Selection_Style`, `theme_graphite`, `theme_porcelain`, `theme_by_name`, `theme_scaled` |
+| `draw.odin` | Premultiplied blending, row gradient, antialiased rounded rects, `draw_piece_surface`, `fill_top_highlight`, `fill_circle` |
+| `shadow.odin` | Clip-invariant rounded-box drop shadow (`draw_piece_shadow`, `piece_shadow_bounds`) skipping interior pixels |
+| `icons.odin` | 12 stroked `20 × 20` vector icons (`Frequent`..`Flags`, `Search`, `Return`) flattened without trig |
+| `rail.odin` | Vertical icon rail with `Tab`/`Shift+Tab` cycling, hover, active accent pill (`-1` when search active) |
+| `search_field.odin` | Single-line UTF-8 input with placeholder `Search` and non-blinking accent caret |
+| `label.odin` | Single-line text with right alignment, first-letter capitalization, and ellipsis truncation |
+| `tone_dots.odin` | Single `22 px` skin-tone dot or expanded 6-dot selector row |
+| `grid.odin` | Fixed-size cells, keyboard/wheel navigation, boundary actions, cell-only damage |
+| `scroll_thumb.odin` | `3 px` rounded scroll thumb in the grid panel's right padding (hidden on single-screen lists) |
+| `tray.odin` | Collected emoji strip (shows last items that fit) plus accent `Insert` button |
+| `types.odin` | Shared `Rect`, `Size`, `Key`, `Event` union, and rect helpers |
 
 ## 6. Emoji Data
 
-- **Sources:** Unicode `emoji-test.txt` (sequences, groups, names, qualification) and CLDR annotations (keywords). Both are stored in `data/unicode/` with their version in the file name.
-- **Generator:** `tools/gen_emoji/` is a small Odin program run by `just gen`. It writes `src/emoji/table_gen.odin`, which is committed.
-- **Layout:** flat arrays only. One byte blob holds all UTF-8 sequences, one holds names and keywords, and fixed-size records hold offsets, group, and a skin-tone base index. Fully qualified sequences only.
-- **Search:** the query is lowercased and matched against name and keyword words. Ranking: whole word, then word prefix, then substring; ties break by usage count, then table order. One linear scan per key press over ~3,800 records.
-- **Font coverage:** emoji the loaded font cannot draw are hidden, so the grid never shows empty boxes.
+- **Sources:** Unicode `emoji-test.txt` (sequences, groups, names, qualification) and CLDR annotations (keywords) in `data/unicode/`.
+- **Generator:** `tools/gen_emoji/` (`just gen`) writes `src/emoji/table_gen.odin`.
+- **Layout:** flat contiguous arrays (`SEQ_BLOB`, `TEXT_BLOB`, `RECORDS`) with `base_index`, `has_skin_tones`, `apply_tone`, and `find_by_seq` (VS16-normalized).
+- **Search:** splits on whitespace, `:`, `_`, and `-`; handles English plural stemming, 1-edit Damerau-Levenshtein fuzzy fallback, and custom aliases. Ranks whole word, prefix, substring, alias, then usage count and table order.
+- **Font coverage:** hides emoji unsupported by the loaded emoji font.
 
-## 7. Usage & Settings
+## 7. Config & State Files
 
 | File | Content |
 | --- | --- |
-| `$XDG_STATE_HOME/omoji/usage` | Recent and frequent emoji: index, count, last-used time. Small binary, written atomically after a pick. |
-| `$XDG_CACHE_HOME/omoji/fonts` | Font path cache (section 3). |
-| `$XDG_CONFIG_HOME/omoji/config` | Default skin tone, grid size, theme. Optional TOML parsed with `onaz:encoding/toml` (`unmarshal` only); defaults apply when missing. |
+| `$XDG_CONFIG_HOME/omoji/config` | TOML: `theme` (`graphite`/`porcelain`, aliases `dark`/`light`), `columns` (`9`), `rows` (`6`), `cell_px` (`48`), `skin_tone` (`0`–`5`), `favorites` |
+| `$XDG_CONFIG_HOME/omoji/aliases` | Custom search tags (`tag = emoji`) |
+| `$XDG_STATE_HOME/omoji/usage` | Binary usage history (`OMJU`): index, count, last-used timestamp, recorded under base emoji index |
+| `$XDG_STATE_HOME/omoji/tone` | Global skin tone: one digit `0`–`5` and `\n`, written atomically on change |
+| `$XDG_CACHE_HOME/omoji/fonts` | Versioned font path cache (`OMJF\t2`) for `Geist,Inter,sans-serif` and emoji |
+| `$XDG_CACHE_HOME/omoji/tiles.bin` | Premultiplied emoji tile cache (`OMJT` v3, max 512 tiles) |
 
 ## 8. Keyboard Model
 
 | Key | Action |
 | --- | --- |
-| Typing | Edits the search; the grid shows matches |
-| Arrows, Page Up/Down, Home/End | Move in the grid |
-| Tab / Shift+Tab | Next / previous category |
-| Enter | Copy the selected emoji and close |
-| Shift+Enter | Open the skin-tone variants of the selected emoji |
-| Esc | Clear the search; close when it is empty |
+| Typing | Edits the search; rail active mark clears |
+| Arrows, `Page Up`/`Down`, `Home`/`End` | Move in the grid; crosses into adjacent non-empty group at edges (blocked during search) |
+| `Tab` / `Shift+Tab` | Next / previous category group |
+| `Alt+1`–`Alt+9` | Quick-pick visible emoji (`Ctrl` collects into tray) |
+| `Ctrl+Enter` / right-click | Collect selected emoji into tray (up to 16) |
+| `Backspace` (empty search) | Remove last collected emoji from tray |
+| `Shift+Enter` | Toggle global 6-dot skin-tone row (`Left`/`Right` wraps, `Enter` inserts, `Ctrl+Enter` collects & closes, `Esc` restores without saving, other key keeps & runs normally) |
+| `Enter` / tray `Insert` | Copy collected tray (or selected emoji) and close |
+| `Esc` | Close tone row (revert), else clear search, else clear tray, else close |
 
 ## 9. Flat Package Layout
 
 ```
 src/
-├── main.odin          # CLI entry: --version, --help via onaz:clio zero-alloc parsing
-├── gui/               # Thin Wayland host over onaz:platform/linux/wayland and onaz:platform/linux/xkb
-├── ui/                # Reusable components over onaz:gfx/canvas and onaz:gfx/text (section 5)
-├── emoji/             # Generated table, search, font coverage
-├── usage/             # Recent/frequent store
+├── main.odin          # CLI entry: setup, uninstall, --version, --help via onaz:clio
+├── gui/               # Thin Wayland host (margins, window geometry, input region, shm, clipboard)
+├── ui/                # Reusable Islands components over onaz:gfx/canvas and onaz:gfx/text
+├── emoji/             # Generated table, search, font coverage, base_index
+├── usage/             # Config, aliases, usage store (merge_with_mapper), tone file
 ├── trace/             # Per-phase timing, enabled with OMOJI_TRACE=1
-└── picker/            # The app: composes ui, owns the event loop and lifetimes
+├── setup/             # Desktop shortcut setup/uninstall and embedded GNOME Shell bridge
+└── picker/            # App composition (picker.odin, events.odin, draw.odin, run.odin, tiles.odin, font_cache_linux.odin, dbus_bridge_linux.odin)
+platforms/
+└── gnome/             # TypeScript GNOME Shell extension (org.omoji.Bridge)
 tools/
-└── gen_emoji/         # Builds src/emoji/table_gen.odin from data/unicode/
-data/
-└── unicode/           # emoji-test.txt and CLDR annotations, versioned
+├── gen_emoji/         # Builds src/emoji/table_gen.odin from data/unicode/
+└── pack_omoji/        # Builds Linux packages into build/pkg/ via onaz:pack
 vendors/
 └── onaz/              # Onaz v0.1.0 submodule (-collection:onaz=vendors/onaz/lib)
 ```
 
-`src/gui/` wraps `onaz:platform/linux/wayland` and `onaz:platform/linux/xkb` directly instead of `onaz:platform`: it owns the surface, `wl_shm` double-buffers, `wlr-layer-shell` / `xdg_toplevel`, `wp_fractional_scale_v1` + `wp_viewporter`, `wl_surface.damage_buffer`, single-window `flock`/Unix-socket, and clipboard serving until `WL_DATA_SOURCE_EVENT_CANCELLED`. In `v0.1.0`, `onaz:platform` lacks `wlr-layer-shell` and swallows `WL_DATA_SOURCE_EVENT_CANCELLED` instead of surfacing it to exit the serving process.
-
 ## 10. Dependencies
 
-- **Build:** Odin `dev-2026-12`+, `just`, `lefthook`.
-- **Library:** `vendors/onaz` (`v0.1.0` git submodule, collection `onaz:`). Used minimally: `platform/linux/wayland`, `platform/linux/xkb`, `gfx/canvas`, `gfx/text`, `clio`, `encoding/toml`, and optionally `text/unicode_norm` / `pack/linux`.
-- **Runtime, loaded on start:** `libxkbcommon.so.0`, `libfontconfig.so.1`, `libfreetype.so.6`, `libharfbuzz.so.0`. All ship with GNOME and KDE.
-- **Fonts:** any color emoji font; Noto Color Emoji is the common default.
-
-## 11. Phased Roadmap
-
-1. **Phase 1 — Onaz wiring & first frame:** build thin `src/gui/` on `onaz:platform/linux/wayland` + `onaz:platform/linux/xkb`, draw with `onaz:gfx/canvas` + `onaz:gfx/text`, parse CLI flags with `onaz:clio`, add `src/trace/` (`OMOJI_TRACE=1`), open a window and draw one screen of emoji, and measure per-step timings and binary size.
-2. **Phase 2 — Emoji data & search:** generator, table, search ranking, font coverage filter (optional `onaz:text/unicode_norm` for accented keywords).
-3. **Phase 3 — Components:** `src/ui` components and theme over `onaz:gfx/canvas` + `onaz:gfx/text`; damage-rectangle redraws.
-4. **Phase 4 — Picker:** compose the picker; keyboard model; copy and serve; single-window toggle.
-5. **Phase 5 — Usage & settings:** frequent row, skin-tone default, TOML config file via `onaz:encoding/toml`, font path cache if needed to hold ≤ 20 ms.
-6. **Phase 6 — Release:** GNOME shortcut setup, install script (optional `onaz:pack/linux` distro packages), CI release build, budget checks against opaste.
+- **Build:** Odin `dev-2026-12+`, `just`, `lefthook`, Node.js (`20.19+` / `22.12+` for `platforms/gnome`), `patchelf`.
+- **Library:** `vendors/onaz` (`v0.1.0` git submodule, collection `onaz:`). Used minimally: `platform/linux/wayland`, `platform/linux/xkb`, `gfx/canvas`, `gfx/text`, `clio`, `encoding/toml`, `pack`.
+- **Runtime, loaded lazily:** `libxkbcommon.so.0`, `libfontconfig.so.1` (cache miss only), `libfreetype.so.6`, `libharfbuzz.so.0`.
+- **Fonts:** `Geist,Inter,sans-serif` for UI text, plus any color emoji font (`Noto Color Emoji` default).

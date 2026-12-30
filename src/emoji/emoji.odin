@@ -99,6 +99,14 @@ is_base :: proc(idx: u16) -> bool {
 	return !RECORDS[idx].is_variant
 }
 
+// base_index returns the base record index for a toned variant, or idx unchanged.
+base_index :: proc(idx: u16) -> u16 {
+	if int(idx) < len(RECORDS) && RECORDS[idx].is_variant && RECORDS[idx].base_idx >= 0 {
+		return u16(RECORDS[idx].base_idx)
+	}
+	return idx
+}
+
 // find_by_seq resolves a UTF-8 emoji sequence to its record index, ignoring VS16 differences.
 find_by_seq :: proc(target: string) -> (u16, bool) {
 	if len(target) == 0 {

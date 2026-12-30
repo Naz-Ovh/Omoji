@@ -19,10 +19,10 @@ Config :: struct {
 default_config :: proc() -> Config {
 	return Config{
 		skin_tone = 0,
-		columns   = 8,
-		rows      = 5,
-		cell_px   = 42,
-		theme     = "dark",
+		columns   = 9,
+		rows      = 6,
+		cell_px   = 48,
+		theme     = "graphite",
 	}
 }
 
@@ -96,7 +96,12 @@ clamp_config :: proc(cfg: Config) -> Config {
 	out.columns = clamp(out.columns, 4, 16)
 	out.rows = clamp(out.rows, 3, 12)
 	out.cell_px = clamp(out.cell_px, 28, 72)
-	out.theme = "light" if out.theme == "light" else "dark"
+	switch out.theme {
+	case "porcelain", "light":
+		out.theme = "porcelain"
+	case:
+		out.theme = "graphite"
+	}
 	out.favorites = nil
 	return out
 }

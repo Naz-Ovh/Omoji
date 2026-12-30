@@ -98,13 +98,19 @@ default_tile_cache_path :: proc(allocator := context.allocator) -> (string, bool
 	return "", false
 }
 
-// format_font_cache serializes ui and emoji font entries as two TSV lines.
+// FONT_CACHE_HEADER versions the font path cache so UI font changes invalidate old entries.
+@(private)
+FONT_CACHE_HEADER :: "OMJF\t2"
+
+// format_font_cache serializes the cache header plus ui and emoji font entries.
 @(private, require_results)
 format_font_cache :: proc(fc: Font_Cache, allocator := context.allocator) -> (string, bool) {
 	sb, err := strings.builder_make(allocator)
 	if err != nil {
 		return "", false
 	}
+	strings.write_string(&sb, FONT_CACHE_HEADER)
+	strings.write_byte(&sb, '\n')
 	write_cached_font_line(&sb, fc.ui)
 	write_cached_font_line(&sb, fc.emoji)
 	return strings.to_string(sb), true
@@ -123,16 +129,25 @@ write_cached_font_line :: proc(sb: ^strings.Builder, f: Cached_Font) {
 	strings.write_byte(sb, '\n')
 }
 
-// parse_font_cache parses two TSV lines into Font_Cache borrowing slices from data.
+// parse_font_cache parses the versioned header plus two TSV lines into Font_Cache.
 @(private, require_results)
 parse_font_cache :: proc(data: string) -> (fc: Font_Cache, ok: bool) {
 	rest := strings.trim_right(data, "\r\n")
-	nl := strings.index_byte(rest, '\n')
-	if nl <= 0 || nl + 1 >= len(rest) {
+	nl0 := strings.index_byte(rest, '\n')
+	if nl0 <= 0 || nl0 + 1 >= len(rest) {
 		return {}, false
 	}
-	line1 := rest[:nl]
-	line2 := rest[nl + 1:]
+	header := strings.trim_right(rest[:nl0], "\r")
+	if header != FONT_CACHE_HEADER {
+		return {}, false
+	}
+	body := rest[nl0 + 1:]
+	nl := strings.index_byte(body, '\n')
+	if nl <= 0 || nl + 1 >= len(body) {
+		return {}, false
+	}
+	line1 := body[:nl]
+	line2 := body[nl + 1:]
 	if strings.index_byte(line2, '\n') >= 0 {
 		return {}, false
 	}
@@ -265,7 +280,7 @@ resolve_fonts_transient :: proc(allocator := context.allocator) -> (fc: Font_Cac
 	}
 	defer lib.FcConfigDestroy(cfg)
 
-	fc.ui = match_one_font(&lib, cfg, "sans-serif", allocator) or_return
+	fc.ui = match_one_font(&lib, cfg, "Geist,Inter,sans-serif", allocator) or_return
 	emoji_f, e_ok := match_one_font(&lib, cfg, "emoji", allocator)
 	if !e_ok {
 		delete(fc.ui.path, allocator)

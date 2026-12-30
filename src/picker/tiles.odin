@@ -9,10 +9,8 @@ import "core:sys/linux"
 import "onaz:gfx/canvas"
 import "onaz:gfx/text"
 
-import "../emoji"
-
 TILE_CACHE_MAGIC :: "OMJT"
-TILE_CACHE_VERSION :: u16(2)
+TILE_CACHE_VERSION :: u16(3)
 TILE_HEADER_SIZE :: 32
 TILE_ENTRY_SIZE :: 12
 MAX_CACHED_TILES :: 512
@@ -39,9 +37,7 @@ Tile_Cache :: struct {
 	session_pixels: [dynamic]u32,
 	emoji_count:    int,
 	emoji_px:       i32,
-	tab_px:         i32,
 	tile_px:        i32,
-	tab_tile_px:    i32,
 	font_fp:        Font_Fingerprint,
 	cached_count:   int,
 	dirty:          bool,
@@ -52,7 +48,7 @@ Tile_Cache :: struct {
 tiles_init :: proc(
 	tc: ^Tile_Cache,
 	emoji_count: int,
-	cell_px, emoji_px, tab_px: i32,
+	cell_px, emoji_px: i32,
 	fp: Font_Fingerprint,
 	cache_path: string,
 	arena_alloc, heap_alloc: mem.Allocator,
@@ -61,17 +57,14 @@ tiles_init :: proc(
 	if emoji_count <= 0 || emoji_px <= 0 || arena_alloc.procedure == nil {
 		return
 	}
-	total_slots := emoji_count + emoji.GROUP_COUNT
-	slots, err := make([]Tile_Slot, total_slots, arena_alloc)
+	slots, err := make([]Tile_Slot, emoji_count, arena_alloc)
 	if err != nil {
 		return
 	}
 	tc.slots = slots
 	tc.emoji_count = emoji_count
 	tc.emoji_px = emoji_px
-	tc.tab_px = tab_px
 	tc.tile_px = max(1, cell_px - 4) if cell_px > 4 else max(1, cell_px)
-	tc.tab_tile_px = max(tab_px + 8, 20)
 	tc.font_fp = fp
 	tc.heap_alloc = heap_alloc
 	tc.session_pixels = make([dynamic]u32, 0, 0, heap_alloc)
@@ -94,13 +87,13 @@ tiles_destroy :: proc(tc: ^Tile_Cache) {
 tiles_reset_size :: proc(
 	tc: ^Tile_Cache,
 	emoji_count: int,
-	cell_px, emoji_px, tab_px: i32,
+	cell_px, emoji_px: i32,
 	fp: Font_Fingerprint,
 	cache_path: string,
 	arena_alloc, heap_alloc: mem.Allocator,
 ) {
 	tiles_destroy(tc)
-	tiles_init(tc, emoji_count, cell_px, emoji_px, tab_px, fp, cache_path, arena_alloc, heap_alloc)
+	tiles_init(tc, emoji_count, cell_px, emoji_px, fp, cache_path, arena_alloc, heap_alloc)
 }
 
 // tiles_get_or_decode returns a cached premultiplied tile or decodes seq once via text.Engine.
@@ -239,7 +232,7 @@ tiles_save_atomic :: proc(tc: ^Tile_Cache, cache_path: string) {
 	copy(buf[0:4], TILE_CACHE_MAGIC)
 	endian.unchecked_put_u16le(buf[4:6], TILE_CACHE_VERSION)
 	endian.unchecked_put_u16le(buf[6:8], u16(tc.emoji_px))
-	endian.unchecked_put_u16le(buf[8:10], u16(tc.tab_px))
+	endian.unchecked_put_u16le(buf[8:10], u16(tc.tile_px))
 	endian.unchecked_put_u16le(buf[10:12], u16(tc.emoji_count))
 	endian.unchecked_put_u32le(buf[12:16], u32(tile_count))
 	endian.unchecked_put_u64le(buf[16:24], u64(tc.font_fp.size))
@@ -338,7 +331,7 @@ parse_and_bind_disk_cache :: proc(tc: ^Tile_Cache, data: []u8) -> bool {
 	}
 	version := endian.unchecked_get_u16le(data[4:6])
 	emoji_px := endian.unchecked_get_u16le(data[6:8])
-	tab_px := endian.unchecked_get_u16le(data[8:10])
+	tile_px := endian.unchecked_get_u16le(data[8:10])
 	rec_count := endian.unchecked_get_u16le(data[10:12])
 	tile_count := endian.unchecked_get_u32le(data[12:16])
 	font_size := i64(endian.unchecked_get_u64le(data[16:24]))
@@ -346,7 +339,7 @@ parse_and_bind_disk_cache :: proc(tc: ^Tile_Cache, data: []u8) -> bool {
 
 	if version != TILE_CACHE_VERSION ||
 	   i32(emoji_px) != tc.emoji_px ||
-	   i32(tab_px) != tc.tab_px ||
+	   i32(tile_px) != tc.tile_px ||
 	   int(rec_count) != tc.emoji_count ||
 	   font_size != tc.font_fp.size ||
 	   font_mtime != tc.font_fp.mtime_ns ||

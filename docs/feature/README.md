@@ -11,4 +11,5 @@ How each user-facing feature behaves, written from the user's side.
 
 ## Index
 
-No feature docs yet.
+- [picker.md](picker.md) — Islands popup layout, controls, Recent cap, themes, and compositor geometry.
+- [skin-tones.md](skin-tones.md) — Global skin-tone selector row, keyboard/mouse rules, persistence, and usage merging.

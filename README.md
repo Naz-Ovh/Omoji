@@ -22,7 +22,7 @@
 
 <p align="center"><b>A blazingly fast, keyboard-driven emoji picker for Wayland, written in Odin.</b></p>
 
-Press **Super+E**, search, hit **Enter**, and move on. There is no background daemon: `omoji` launches on demand, shows its first frame in under `20 ms`, and exits when you are done.
+Press **Super+E**, search, hit **Enter**, and move on. There is no background daemon: `omoji` launches on demand, shows floating Islands pieces over a transparent surface in under `20 ms`, and exits when you are done.
 
 ## Get started
 
@@ -52,18 +52,36 @@ curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh 
 | `Super+E` | Toggle the picker |
 | Type | Search 3,781 Unicode 16.0 emoji (supports `:shortcode:`, plurals, 1-edit typos, and custom aliases) |
 | Arrow keys / scroll | Move selection; crosses automatically into the next/previous group at list edges |
-| `Tab` / `Shift+Tab` | Switch category tabs |
-| `Alt+1`–`Alt+9` | Quick-pick visible emoji (add `Ctrl` to stage into pack) |
-| `Shift+Enter` | Open the skin-tone picker |
-| `Ctrl+Enter` / right-click | Stage emoji into the bottom-bar pack (up to 16) |
-| `Backspace` (empty search) | Pop the last staged emoji from the pack |
-| `Enter` / left-click | Insert the staged pack or selected emoji (and copy to clipboard) |
-| `Esc` | Clear search, then clear pack, then close |
+| `Tab` / `Shift+Tab` | Switch category groups on the left icon rail |
+| `Alt+1`–`Alt+9` | Quick-pick visible emoji (add `Ctrl` to collect into the tray) |
+| `Shift+Enter` / click tone dot | Open the global skin-tone row (`Left`/`Right` wraps, `Enter` inserts, `Esc` reverts) |
+| `Ctrl+Enter` / right-click | Collect emoji into the bottom tray (up to 16) |
+| `Backspace` (empty search) | Remove the last collected emoji from the tray |
+| `Enter` / left-click / `Insert` | Insert the collected tray or selected emoji (and copy to clipboard) |
+| `Esc` | Close tone row (revert), then clear search, then clear tray, then close |
+| Click empty tray area | Close the popup |
+
+The **Recent** group shows at most one screen (`columns × rows` emoji, favorites first) and never scrolls. One global skin tone applies to the whole popup and is remembered between launches. See [docs/feature/picker.md](docs/feature/picker.md) and [docs/feature/skin-tones.md](docs/feature/skin-tones.md) for details.
+
+## Configuration
 
 Optional config files:
 
-- `~/.config/omoji/config` — TOML (`skin_tone`, `columns`, `rows`, `cell_px`, `theme`, `favorites = ["🔥", "👍"]`)
+- `~/.config/omoji/config` — TOML (respects `XDG_CONFIG_HOME`):
+  ```toml
+  theme = "graphite"   # "graphite" (alias "dark") or "porcelain" (alias "light")
+  columns = 9          # 4..16
+  rows = 6             # 3..12
+  cell_px = 48         # 28..72
+  skin_tone = 0        # 0..5, used until a tone is saved
+  favorites = ["🔥", "👍"]
+  ```
 - `~/.config/omoji/aliases` — custom search tags (`lgtm = 👍`, `shipit = 🚀`)
+
+State files (respects `XDG_STATE_HOME`, fallback `~/.local/state/omoji/`):
+
+- `usage` — binary selection counts and timestamps (stored under base emoji index)
+- `tone` — remembered global skin tone (`0`–`5` followed by newline)
 
 Desktop integration commands:
 
@@ -81,10 +99,12 @@ Measured on `wayland-0` (`-o:speed -lto:thin`):
 
 | Metric | Measured | Budget |
 | :--- | ---: | ---: |
-| Warm launch to first frame | `18.40 ms` | `≤ 20 ms` |
-| Warm memory (`VmRSS` / `RssAnon`) | `9.27 MB` / `1.15 MB` | `< 10 MB` |
+| Warm launch to first frame (1×, 12 runs, cached tiles) | `8.38 ms` median (`7.71–11.63 ms`) | `≤ 20 ms` |
+| Search key CPU at 1× (slowest key median, `"hand"` + redraw) | `0.68 ms` (`0.70 ms` after move) | `≤ 1 ms` |
+| Search key CPU at 2× (slowest key median, `"hand"` + redraw) | `1.90 ms` (`1.92 ms` after move) | `≤ 2 ms` |
+| Warm memory (`VmRSS` / `RssAnon`) | `9.48 MB` / `0.99 MB` | `< 10 MB` |
 | Idle CPU while open | `0.00%` | `0%` |
-| Release binary (`ldd`: `libc.so.6` only) | `1.3 MB` | — |
+| Release binary (`ldd`: `libc.so.6` only) | `1.38 MB` | — |
 
 ## Build from source
 

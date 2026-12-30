@@ -157,50 +157,48 @@ search_field_handle :: proc(sf: ^Search_Field, ev: Event) -> (action: Search_Act
 	return .Ignored, {}
 }
 
-// search_field_draw paints the search box, query or placeholder, and static caret.
+// search_field_draw paints the query or placeholder and static accent caret (no background fill).
 search_field_draw :: proc(sf: ^Search_Field, c: ^canvas.Canvas, eng: ^text.Engine, th: ^Theme) {
-	if rect_empty(sf.bounds) || c == nil || c.width <= 0 || c.height <= 0 {
+	if rect_empty(sf.bounds) || c == nil || th == nil || c.width <= 0 || c.height <= 0 {
 		return
 	}
 	if !canvas.canvas_push_clip_rect(c, sf.bounds) {
 		return
 	}
 	defer _ = canvas.canvas_pop_clip(c)
-	if rect_empty(c.clip) {
+	if rect_empty(c.clip) || eng == nil {
 		return
 	}
 
-	fill_rounded_rect(c, sf.bounds, th.radius, th.border)
-	if sf.bounds.w > 2 && sf.bounds.h > 2 {
-		inner := Rect{sf.bounds.x + 1, sf.bounds.y + 1, sf.bounds.w - 2, sf.bounds.h - 2}
-		fill_rounded_rect(c, inner, max(i32(0), th.radius - 1), th.surface)
-	}
-
-	inner_x := sf.bounds.x + th.padding
-	inner_w := max(i32(0), sf.bounds.w - th.padding * 2)
-	if inner_w == 0 || eng == nil {
-		return
-	}
-
-	_ = text.set_pixel_size(eng, th.font_px)
+	inner_x := sf.bounds.x
+	inner_w := sf.bounds.w
+	_ = text.set_pixel_size(eng, th.query_px)
 	baseline := text_baseline(eng, sf.bounds.y, sf.bounds.h)
 
+	caret_w := max(i32(2), th.query_px / 8)
+	caret_gap := max(i32(2), th.query_px / 8)
+	caret_h := min(max(i32(1), sf.bounds.h - 4), th.query_px + max(i32(4), th.query_px / 4))
+	caret_y := sf.bounds.y + (sf.bounds.h - caret_h) / 2
+
 	if sf.len == 0 {
+		canvas.fill_rect(c, Rect{x = inner_x, y = caret_y, w = caret_w, h = caret_h}, th.accent)
 		if len(sf.placeholder) > 0 {
-			_, _ = text.draw(eng, c, inner_x, baseline, sf.placeholder, th.text_muted, inner_w)
+			px := inner_x + caret_w + caret_gap
+			pw := max(i32(0), inner_w - caret_w - caret_gap)
+			if pw > 0 {
+				_, _ = text.draw(eng, c, px, baseline, sf.placeholder, th.text_muted, pw)
+			}
 		}
-	} else {
-		_, _ = text.draw(eng, c, inner_x, baseline, string(sf.buf[:sf.len]), th.text, inner_w)
+		return
 	}
 
+	_, _ = text.draw(eng, c, inner_x, baseline, string(sf.buf[:sf.len]), th.text, inner_w)
 	caret_dx: i32
 	if sf.caret > 0 {
 		if w, err := text.measure(eng, string(sf.buf[:sf.caret])); err == nil {
 			caret_dx = w
 		}
 	}
-	caret_x := min(inner_x + max(i32(0), inner_w - 2), inner_x + caret_dx)
-	caret_h := min(max(i32(1), sf.bounds.h - 8), th.font_px + 4)
-	caret_y := sf.bounds.y + (sf.bounds.h - caret_h) / 2
-	canvas.fill_rect(c, Rect{x = caret_x, y = caret_y, w = 2, h = caret_h}, th.accent)
+	caret_x := min(inner_x + max(i32(0), inner_w - caret_w), inner_x + caret_dx)
+	canvas.fill_rect(c, Rect{x = caret_x, y = caret_y, w = caret_w, h = caret_h}, th.accent)
 }

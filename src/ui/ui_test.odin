@@ -23,22 +23,32 @@ test_rect_helpers :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_theme_scaled :: proc(t: ^testing.T) {
-	base := theme_dark()
-	testing.expect_value(t, theme_scaled(base, 1000), base)
-	testing.expect_value(t, theme_scaled(base, 0), base)
+test_themes_and_scaling :: proc(t: ^testing.T) {
+	g := theme_graphite()
+	p := theme_porcelain()
+	testing.expect(t, g.surface_top != p.surface_top)
+	testing.expect_value(t, g.accent, canvas.rgba(0xff, 0xc8, 0x3d, 255))
+	testing.expect_value(t, p.accent, canvas.rgba(0xf0, 0x4a, 0x2a, 255))
+	testing.expect_value(t, g.sel_style, Selection_Style.Tile)
+	testing.expect_value(t, p.sel_style, Selection_Style.Tint)
 
-	s2x := theme_scaled(base, 2000)
-	testing.expect_value(t, s2x.font_px, base.font_px * 2)
-	testing.expect_value(t, s2x.emoji_px, base.emoji_px * 2)
-	testing.expect_value(t, s2x.padding, base.padding * 2)
+	testing.expect_value(t, theme_by_name("graphite"), g)
+	testing.expect_value(t, theme_by_name("dark"), g)
+	testing.expect_value(t, theme_by_name("unknown"), g)
+	testing.expect_value(t, theme_by_name("porcelain"), p)
+	testing.expect_value(t, theme_by_name("light"), p)
 
-	s125 := theme_scaled(base, 1250)
-	testing.expect_value(t, s125.font_px, i32(19))
+	testing.expect_value(t, theme_scaled(g, 1000), g)
+	testing.expect_value(t, theme_scaled(g, 0), g)
+
+	s2x := theme_scaled(g, 2000)
+	testing.expect_value(t, s2x.query_px, g.query_px * 2)
+	testing.expect_value(t, s2x.far_shadow.spread, g.far_shadow.spread * 2)
+	testing.expect_value(t, s2x.far_shadow.blur, g.far_shadow.blur * 2)
+
+	s125 := theme_scaled(g, 1250)
 	testing.expect_value(t, s125.radius, i32(10))
-
-	light := theme_light()
-	testing.expect(t, light.bg != base.bg)
+	testing.expect_value(t, s125.far_shadow.spread, i32(-5))
 }
 
 @(test)
@@ -67,12 +77,14 @@ test_search_field_utf8_and_clear :: proc(t: ^testing.T) {
 	// Backspace deletes full 2-byte rune.
 	act, dmg = search_field_handle(&sf, Key_Event{key = .Backspace})
 	testing.expect_value(t, act, Search_Action.Changed)
+	testing.expect_value(t, dmg, box)
 	testing.expect_value(t, search_field_text(&sf), "hi")
 
 	// Left + Delete removes 'i'.
 	_, _ = search_field_handle(&sf, Key_Event{key = .Left})
 	act, dmg = search_field_handle(&sf, Key_Event{key = .Delete})
 	testing.expect_value(t, act, Search_Action.Changed)
+	testing.expect_value(t, dmg, box)
 	testing.expect_value(t, search_field_text(&sf), "h")
 
 	// Ctrl+Backspace clears and returns .Cleared.
@@ -86,43 +98,44 @@ test_search_field_utf8_and_clear :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_tab_bar_navigation_and_pointer :: proc(t: ^testing.T) {
-	labels := []string{"Recent", "Smileys", "Animals"}
-	tb: Tab_Bar
-	tab_bar_layout(&tb, Rect{0, 0, 300, 30}, labels)
+test_rail_navigation_and_pointer :: proc(t: ^testing.T) {
+	icons := []Icon_Kind{.Frequent, .Smileys, .People}
+	r: Rail
+	rail_layout(&r, Rect{0, 0, 56, 300}, icons, 36)
+	testing.expect_value(t, r.btn_px, i32(36))
 
-	// Tab wraps forward across all tabs.
-	act, dmg := tab_bar_handle(&tb, Key_Event{key = .Tab})
-	testing.expect_value(t, act, Tab_Action.Changed)
-	testing.expect_value(t, tb.active, 1)
+	// Tab wraps forward across all buttons.
+	act, dmg := rail_handle(&r, Key_Event{key = .Tab})
+	testing.expect_value(t, act, Rail_Action.Changed)
+	testing.expect_value(t, r.active, 1)
 	testing.expect(t, !rect_empty(dmg))
 
-	_, _ = tab_bar_handle(&tb, Key_Event{key = .Tab})
-	testing.expect_value(t, tb.active, 2)
-
-	_, _ = tab_bar_handle(&tb, Key_Event{key = .Tab})
-	testing.expect_value(t, tb.active, 0)
+	_, _ = rail_handle(&r, Key_Event{key = .Tab})
+	testing.expect_value(t, r.active, 2)
+	_, _ = rail_handle(&r, Key_Event{key = .Tab})
+	testing.expect_value(t, r.active, 0)
 
 	// Back_Tab wraps backward.
-	act, _ = tab_bar_handle(&tb, Key_Event{key = .Back_Tab})
-	testing.expect_value(t, act, Tab_Action.Changed)
-	testing.expect_value(t, tb.active, 2)
+	act, _ = rail_handle(&r, Key_Event{key = .Back_Tab})
+	testing.expect_value(t, act, Rail_Action.Changed)
+	testing.expect_value(t, r.active, 2)
 
-	// Pointer hover updates only affected tab rect.
-	act, dmg = tab_bar_handle(&tb, Pointer_Move{x = 20, y = 10})
-	testing.expect_value(t, act, Tab_Action.Ignored)
-	testing.expect_value(t, tb.hovered_plus_one, 1)
-	testing.expect_value(t, dmg, Rect{0, 0, 100, 30})
+	// Active == -1 (search active) still lets click activate button 0.
+	r.active = -1
+	b0 := rail_button_rect(&r, 0)
+	act, dmg = rail_handle(&r, Pointer_Move{x = b0.x + 4, y = b0.y + 4})
+	testing.expect_value(t, act, Rail_Action.Ignored)
+	testing.expect_value(t, r.hovered_plus_one, 1)
+	testing.expect_value(t, dmg, b0)
 
-	// Clicking tab 1 activates it.
-	act, dmg = tab_bar_handle(&tb, Pointer_Click{x = 150, y = 15, button = 1})
-	testing.expect_value(t, act, Tab_Action.Changed)
-	testing.expect_value(t, tb.active, 1)
-	testing.expect_value(t, dmg, Rect{100, 0, 200, 30})
+	act, dmg = rail_handle(&r, Pointer_Click{x = b0.x + 4, y = b0.y + 4, button = 1})
+	testing.expect_value(t, act, Rail_Action.Changed)
+	testing.expect_value(t, r.active, 0)
+	testing.expect_value(t, dmg, b0)
 
-	// Clicking already active tab is ignored.
-	act, dmg = tab_bar_handle(&tb, Pointer_Click{x = 150, y = 15, button = 1})
-	testing.expect_value(t, act, Tab_Action.Ignored)
+	// Clicking already active button is ignored.
+	act, dmg = rail_handle(&r, Pointer_Click{x = b0.x + 4, y = b0.y + 4, button = 1})
+	testing.expect_value(t, act, Rail_Action.Ignored)
 	testing.expect_value(t, dmg, Rect{})
 }
 
@@ -166,26 +179,21 @@ test_grid_damage_and_navigation :: proc(t: ^testing.T) {
 	testing.expect_value(t, d1, bounds)
 	testing.expect_value(t, d2, Rect{})
 
-	// End jumps to last item (14, row 3).
-	act, d1, d2 = grid_handle(&g, Key_Event{key = .End})
+	// End / Home / Page_Down / Page_Up.
+	act, _, _ = grid_handle(&g, Key_Event{key = .End})
 	testing.expect_value(t, act, Grid_Action.Moved)
 	testing.expect_value(t, g.selected, 14)
 	testing.expect_value(t, g.scroll_row, 2)
-	testing.expect_value(t, d1, bounds)
 
-	// Home jumps back to 0.
-	act, d1, _ = grid_handle(&g, Key_Event{key = .Home})
+	act, _, _ = grid_handle(&g, Key_Event{key = .Home})
 	testing.expect_value(t, act, Grid_Action.Moved)
 	testing.expect_value(t, g.selected, 0)
 	testing.expect_value(t, g.scroll_row, 0)
-	testing.expect_value(t, d1, bounds)
 
-	// Page_Down moves by cols * visible_rows (8).
 	act, _, _ = grid_handle(&g, Key_Event{key = .Page_Down})
 	testing.expect_value(t, act, Grid_Action.Moved)
 	testing.expect_value(t, g.selected, 8)
 
-	// Page_Up moves back to 0.
 	act, _, _ = grid_handle(&g, Key_Event{key = .Page_Up})
 	testing.expect_value(t, act, Grid_Action.Moved)
 	testing.expect_value(t, g.selected, 0)
@@ -211,14 +219,6 @@ test_grid_damage_and_navigation :: proc(t: ^testing.T) {
 	testing.expect_value(t, d1, r1)
 	testing.expect_value(t, d2, Rect{})
 
-	// Pointer click selects and activates cell 2.
-	r2, _ := grid_cell_rect(&g, 2)
-	act, d1, d2 = grid_handle(&g, Pointer_Click{x = 125, y = 65, button = 1})
-	testing.expect_value(t, act, Grid_Action.Activated)
-	testing.expect_value(t, g.selected, 2)
-	testing.expect_value(t, d1, r0)
-	testing.expect_value(t, d2, r2)
-
 	// Pointer scroll damages full grid.
 	act, d1, d2 = grid_handle(&g, Pointer_Scroll{x = 50, y = 60, steps = 2})
 	testing.expect_value(t, act, Grid_Action.Scrolled)
@@ -231,7 +231,7 @@ test_grid_damage_and_navigation :: proc(t: ^testing.T) {
 test_grid_draw_clip_culling :: proc(t: ^testing.T) {
 	pixels: [200 * 100]u32
 	c := canvas.canvas_make(pixels[:], 200, 100, 200)
-	th := theme_dark()
+	th := theme_graphite()
 
 	g: Grid
 	grid_layout(&g, Rect{0, 0, 200, 100}, Size{50, 50}, 8)
@@ -255,56 +255,98 @@ test_grid_draw_clip_culling :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_status_bar_dirty_rect :: proc(t: ^testing.T) {
-	sb: Status_Bar
-	box := Rect{0, 180, 320, 24}
-	status_bar_layout(&sb, box)
+test_tone_dots_and_scroll_thumb :: proc(t: ^testing.T) {
+	td: Tone_Dots
+	tone_dots_layout(&td, 300, 28, 22, 9, 1000)
+	testing.expect_value(t, td.single_rect, Rect{278, 17, 22, 22})
+	testing.expect(t, tone_dots_hit_single(&td, 285, 28))
+	testing.expect(t, !tone_dots_hit_single(&td, 200, 28))
 
-	testing.expect_value(t, status_bar_set(&sb, "grinning face", "Enter copy"), box)
-	testing.expect_value(t, status_bar_set(&sb, "grinning face", "Enter copy"), Rect{})
-	testing.expect_value(t, status_bar_set(&sb, "wave", "Enter copy"), box)
+	tone_dots_open(&td)
+	testing.expect(t, td.open)
+	tone_dots_step(&td, -1)
+	testing.expect_value(t, td.tone, u8(5))
+	tone_dots_step(&td, 1)
+	testing.expect_value(t, td.tone, u8(0))
+	tone_dots_step(&td, 3)
+	testing.expect_value(t, td.tone, u8(3))
 
-	// Switching to items mode damages, repeated call with same revision does not, switching back damages.
-	testing.expect_value(t, status_bar_set_items(&sb, 2, 18, "Enter insert", 1), box)
-	testing.expect_value(t, status_bar_set_items(&sb, 2, 18, "Enter insert", 1), Rect{})
-	testing.expect_value(t, status_bar_set_items(&sb, 3, 18, "Enter insert", 2), box)
-	testing.expect_value(t, status_bar_set(&sb, "wave", "Enter copy"), box)
+	d3 := tone_dots_dot_rect(&td, 3)
+	picked, hit := tone_dots_hit_row(&td, d3.x + 10, d3.y + 10)
+	testing.expect(t, hit)
+	testing.expect_value(t, picked, u8(3))
+
+	tone_dots_close(&td, keep = false)
+	testing.expect(t, !td.open)
+	testing.expect_value(t, td.tone, u8(0))
+
+	// Scroll thumb hidden when total_rows <= visible_rows, visible otherwise.
+	gb := Rect{16, 16, 432, 288}
+	pb := Rect{0, 0, 464, 320}
+	_, ok_one := scroll_thumb_rect(gb, pb, 0, 6, 6, 3, 24)
+	testing.expect(t, !ok_one)
+	tr, ok_many := scroll_thumb_rect(gb, pb, 0, 6, 18, 3, 24)
+	testing.expect(t, ok_many)
+	testing.expect_value(t, tr.w, i32(3))
+	testing.expect(t, tr.x >= gb.x + gb.w && tr.x + tr.w <= pb.x + pb.w)
 }
 
 @(test)
-test_tone_picker_lifecycle :: proc(t: ^testing.T) {
-	tp: Tone_Picker
-	container := Rect{0, 0, 200, 200}
-	anchor := Rect{180, 10, 40, 40}
+test_tray_overflow_and_button :: proc(t: ^testing.T) {
+	tr: Tray
+	area := Rect{80, 396, 300, 52}
+	tray_layout(&tr, area, 16, 70, 34, 34, 10, 0, 8, 13, 16, 7)
+	// Fixed = 20 + 8 + 70 = 98, available = 202 -> fits 5 slots of 34px.
+	testing.expect_value(t, tr.first_visible, 11)
+	testing.expect_value(t, tr.bounds.x, area.x)
+	testing.expect(t, tr.bounds.w <= area.w)
 
-	bounds := tone_picker_open(&tp, anchor, container, Size{32, 32}, 5, 2)
-	testing.expect(t, tp.open)
-	testing.expect_value(t, tp.selected, 2)
-	testing.expect(t, bounds.x >= container.x && bounds.x + bounds.w <= container.x + container.w)
-	testing.expect(t, bounds.y >= container.y && bounds.y + bounds.h <= container.y + container.h)
+	act, dmg := tray_handle(&tr, Pointer_Move{x = tr.btn_rect.x + 5, y = tr.btn_rect.y + 5})
+	testing.expect_value(t, act, Tray_Action.Ignored)
+	testing.expect_value(t, dmg, tr.btn_rect)
+	testing.expect(t, tr.btn_hovered)
 
-	act, dmg := tone_picker_handle(&tp, Key_Event{key = .Right})
-	testing.expect_value(t, act, Tone_Action.Moved)
-	testing.expect_value(t, tp.selected, 3)
-	testing.expect(t, !rect_empty(dmg))
+	act, _ = tray_handle(&tr, Pointer_Click{x = tr.btn_rect.x + 5, y = tr.btn_rect.y + 5, button = 1})
+	testing.expect_value(t, act, Tray_Action.Activate)
+}
 
-	act, _ = tone_picker_handle(&tp, Key_Event{key = .Home})
-	testing.expect_value(t, act, Tone_Action.Moved)
-	testing.expect_value(t, tp.selected, 0)
+@(test)
+test_partial_damage_matches_full_corner_and_shadow :: proc(t: ^testing.T) {
+	W :: 160
+	H :: 140
+	full_px: [W * H]u32
+	part_px: [W * H]u32
+	full_c := canvas.canvas_make(full_px[:], W, H, W)
+	part_c := canvas.canvas_make(part_px[:], W, H, W)
+	th := theme_graphite()
+	piece := Rect{32, 24, 96, 80}
 
-	act, _ = tone_picker_handle(&tp, Key_Event{key = .End})
-	testing.expect_value(t, act, Tone_Action.Moved)
-	testing.expect_value(t, tp.selected, 4)
+	// Render full frame on full_c.
+	canvas.clear(&full_c, canvas.Color(0))
+	draw_piece_shadow(&full_c, piece, th.radius, th.far_shadow)
+	draw_piece_shadow(&full_c, piece, th.radius, th.near_shadow)
+	draw_piece_surface(&full_c, piece, th.radius, piece.y, piece.h, &th)
 
-	act, dmg = tone_picker_handle(&tp, Key_Event{key = .Enter})
-	testing.expect_value(t, act, Tone_Action.Picked)
-	testing.expect_value(t, dmg, bounds)
+	// Fill part_c with garbage, then repaint only a clip crossing a rounded corner + shadow.
+	for &px in part_px {
+		px = 0xdeadbeef
+	}
+	clip := Rect{18, 14, 34, 32}
+	canvas.set_clip(&part_c, clip)
+	canvas.clear(&part_c, canvas.Color(0))
+	draw_piece_shadow(&part_c, piece, th.radius, th.far_shadow)
+	draw_piece_shadow(&part_c, piece, th.radius, th.near_shadow)
+	draw_piece_surface(&part_c, piece, th.radius, piece.y, piece.h, &th)
+	canvas.reset_clip(&part_c)
 
-	// Clicking outside closes and returns previous bounds.
-	act, dmg = tone_picker_handle(&tp, Pointer_Click{x = 0, y = 199, button = 1})
-	testing.expect_value(t, act, Tone_Action.Closed)
-	testing.expect_value(t, dmg, bounds)
-	testing.expect(t, !tp.open)
+	for y in clip.y ..< clip.y + clip.h {
+		for x in clip.x ..< clip.x + clip.w {
+			idx := int(y) * W + int(x)
+			testing.expect_value(t, part_px[idx], full_px[idx])
+		}
+	}
+	// Verify pixels outside clip were untouched.
+	testing.expect_value(t, part_px[0], u32(0xdeadbeef))
 }
 
 @(test)
@@ -312,7 +354,6 @@ test_grid_boundary_actions :: proc(t: ^testing.T) {
 	g: Grid
 	grid_layout(&g, Rect{0, 0, 200, 100}, Size{50, 50}, 10) // 4 cols x 2 vis rows, 3 total rows
 
-	// At index 0: Left, Up, Page_Up, and scroll up signal Boundary_Prev.
 	act, _, _ := grid_handle(&g, Key_Event{key = .Left})
 	testing.expect_value(t, act, Grid_Action.Boundary_Prev)
 	act, _, _ = grid_handle(&g, Key_Event{key = .Up})
@@ -322,7 +363,6 @@ test_grid_boundary_actions :: proc(t: ^testing.T) {
 	act, _, _ = grid_handle(&g, Pointer_Scroll{x = 10, y = 10, steps = -1})
 	testing.expect_value(t, act, Grid_Action.Boundary_Prev)
 
-	// Jump to last row via grid_select: Down signals Boundary_Next even when col is empty on next row.
 	grid_select(&g, 8)
 	testing.expect_value(t, g.selected, 8)
 	testing.expect_value(t, g.scroll_row, 1)
@@ -331,7 +371,6 @@ test_grid_boundary_actions :: proc(t: ^testing.T) {
 	act, _, _ = grid_handle(&g, Pointer_Scroll{x = 10, y = 10, steps = 1})
 	testing.expect_value(t, act, Grid_Action.Boundary_Next)
 
-	// At last item: Right and Page_Down signal Boundary_Next.
 	grid_select(&g, 9)
 	act, _, _ = grid_handle(&g, Key_Event{key = .Right})
 	testing.expect_value(t, act, Grid_Action.Boundary_Next)

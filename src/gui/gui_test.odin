@@ -17,6 +17,36 @@ test_scale_dim :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_surface_and_content_margins :: proc(t: ^testing.T) {
+	margins := Window_Margins{
+		left   = 24,
+		right  = 24,
+		top    = 16,
+		bottom = 40,
+	}
+	surf_w, surf_h := surface_size_from_content(530, 448, margins)
+	testing.expect_value(t, surf_w, i32(578))
+	testing.expect_value(t, surf_h, i32(504))
+
+	content_w, content_h := content_size_from_surface(surf_w, surf_h, margins)
+	testing.expect_value(t, content_w, i32(530))
+	testing.expect_value(t, content_h, i32(448))
+
+	clamped_w, clamped_h := content_size_from_surface(10, 20, margins)
+	testing.expect_value(t, clamped_w, i32(1))
+	testing.expect_value(t, clamped_h, i32(1))
+
+	testing.expect_value(t, scale_dim(surf_w, 1000), i32(578))
+	testing.expect_value(t, scale_dim(surf_h, 1000), i32(504))
+	testing.expect_value(t, scale_dim(surf_w, 1250), i32(723))
+	testing.expect_value(t, scale_dim(surf_h, 1250), i32(630))
+	testing.expect_value(t, scale_dim(surf_w, 1500), i32(867))
+	testing.expect_value(t, scale_dim(surf_h, 1500), i32(756))
+	testing.expect_value(t, scale_dim(surf_w, 2000), i32(1156))
+	testing.expect_value(t, scale_dim(surf_h, 2000), i32(1008))
+}
+
+@(test)
 test_instance_acquire_toggle_release :: proc(t: ^testing.T) {
 	tmp_dir, mk_err := os.make_directory_temp("", "omoji-gui-test-", context.allocator)
 	testing.expect_value(t, mk_err, nil)

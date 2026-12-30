@@ -5,10 +5,19 @@ import "core:sys/linux"
 import "onaz:platform/linux/wayland"
 import "onaz:platform/linux/xkb"
 
-// Window creation options in logical pixels.
+// Shadow margins around the window content area in logical pixels.
+Window_Margins :: struct {
+	left:   i32,
+	right:  i32,
+	top:    i32,
+	bottom: i32,
+}
+
+// Window creation options in logical pixels (logical_w/h exclude shadow margins).
 Window_Config :: struct {
 	logical_w: i32,
 	logical_h: i32,
+	margins:   Window_Margins,
 	title:     string,
 	app_id:    string,
 }
@@ -85,6 +94,30 @@ Error :: union #shared_nil {
 	xkb.Error,
 	linux.Errno,
 	mem.Allocator_Error,
+}
+
+// Computes full surface logical size from content dimensions and margins (min 1).
+surface_size_from_content :: proc "contextless" (
+	content_w, content_h: i32,
+	margins: Window_Margins,
+) -> (
+	surf_w, surf_h: i32,
+) {
+	surf_w = max(i32(1), content_w + margins.left + margins.right)
+	surf_h = max(i32(1), content_h + margins.top + margins.bottom)
+	return surf_w, surf_h
+}
+
+// Computes content logical size from full surface dimensions and margins (min 1).
+content_size_from_surface :: proc "contextless" (
+	surf_w, surf_h: i32,
+	margins: Window_Margins,
+) -> (
+	content_w, content_h: i32,
+) {
+	content_w = max(i32(1), surf_w - margins.left - margins.right)
+	content_h = max(i32(1), surf_h - margins.top - margins.bottom)
+	return content_w, content_h
 }
 
 // Converts a logical size to physical pixels with integer rounding (min 1).

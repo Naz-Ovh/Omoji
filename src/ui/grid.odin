@@ -294,8 +294,14 @@ grid_handle :: proc(g: ^Grid, ev: Event) -> (action: Grid_Action, damage: Rect, 
 	return .Ignored, {}, {}
 }
 
-// grid_draw fills the clipped grid background and invokes draw_cell only for clipped visible cells.
+// grid_scroll_metrics returns scroll_row, visible_rows, and total_rows for g.
+grid_scroll_metrics :: proc(g: ^Grid) -> (scroll_row, visible_rows, total_rows: int) {
+	return g.scroll_row, g.visible_rows, grid_total_rows(g)
+}
+
+// grid_draw invokes draw_cell only for visible cells intersecting the canvas clip (no background fill).
 grid_draw :: proc(g: ^Grid, c: ^canvas.Canvas, th: ^Theme, draw_cell: Grid_Cell_Proc, user: rawptr) {
+	_ = th
 	if rect_empty(g.bounds) || c == nil || c.width <= 0 || c.height <= 0 {
 		return
 	}
@@ -307,7 +313,6 @@ grid_draw :: proc(g: ^Grid, c: ^canvas.Canvas, th: ^Theme, draw_cell: Grid_Cell_
 		return
 	}
 
-	canvas.fill_rect(c, c.clip, th.bg)
 	if draw_cell == nil {
 		return
 	}

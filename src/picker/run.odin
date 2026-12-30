@@ -62,6 +62,14 @@ run :: proc() -> int {
 
 	p: Picker
 	picker_init_state(&p, cfg, arena_alloc)
+
+	tone_path, has_tone_path := usage.default_tone_path(arena_alloc)
+	if has_tone_path {
+		if saved_tone, ok := usage.load_tone(tone_path); ok {
+			picker_set_initial_tone(&p, saved_tone)
+		}
+	}
+
 	if alias_path, ok := usage.default_aliases_path(context.temp_allocator); ok {
 		raw_aliases := usage.load_aliases(alias_path, arena_alloc)
 		if len(raw_aliases) > 0 {
@@ -89,12 +97,21 @@ run :: proc() -> int {
 	if has_usage_path {
 		if err := usage.load(&p.store, usage_path, arena_alloc); err != nil {
 			_, _ = os.write_string(os.stderr, "omoji: usage load failed\n")
+		} else {
+			usage.merge_with_mapper(&p.store, emoji.base_index)
 		}
 	}
 	picker_refresh_usage(&p)
 
-	logical_w, logical_h := picker_logical_size(cfg)
-	if err := gui.open(&win, {logical_w, logical_h, "omoji", "omoji"}); err != nil {
+	content_w, content_h := picker_content_size(cfg)
+	win_cfg := gui.Window_Config{
+		logical_w = content_w,
+		logical_h = content_h,
+		title     = "omoji",
+		app_id    = "omoji",
+		margins   = picker_margins(cfg),
+	}
+	if err := gui.open(&win, win_cfg); err != nil {
 		_, _ = os.write_string(os.stderr, "omoji: window open failed\n")
 		return 1
 	}
@@ -119,13 +136,12 @@ run :: proc() -> int {
 	}
 	trace.mark(&tr, "configure")
 
-	picker_layout(&p, first_cfg.width, first_cfg.height, first_cfg.scale_permille)
+	picker_layout(&p, first_cfg.width, first_cfg.height, first_cfg.scale_permille, &eng)
 	tiles_init(
 		&p.tiles,
 		emoji.count(),
 		p.cell_px,
 		p.theme.emoji_px,
-		p.theme.small_px,
 		font_fp,
 		tile_cache_path,
 		arena_alloc,
@@ -147,26 +163,26 @@ run :: proc() -> int {
 		free_all(context.temp_allocator)
 		count, wait_err := gui.wait_events(&win, ev_buf[:])
 		if wait_err != nil {
+			save_pending_tone(&p, tone_path, has_tone_path)
 			return 0
 		}
 
 		pending_full := false
 		pending_count := 0
-		pending_damage: [4]canvas.Rect
+		pending_damage: [8]canvas.Rect
 		text_buf: [16]u8
 
 		for i in 0 ..< count {
 			ev := ev_buf[i]
 			if ce, is_cfg := ev.(gui.Configure_Event); is_cfg {
 				prev_scale := p.scale_permille
-				picker_layout(&p, ce.width, ce.height, ce.scale_permille)
+				picker_layout(&p, ce.width, ce.height, ce.scale_permille, &eng)
 				if ce.scale_permille != prev_scale {
 					tiles_reset_size(
 						&p.tiles,
 						emoji.count(),
 						p.cell_px,
 						p.theme.emoji_px,
-						p.theme.small_px,
 						font_fp,
 						tile_cache_path,
 						arena_alloc,
@@ -179,6 +195,7 @@ run :: proc() -> int {
 
 			ui_ev, is_close, ok := translate_gui_event(ev, &text_buf)
 			if is_close {
+				save_pending_tone(&p, tone_path, has_tone_path)
 				return 0
 			}
 			if !ok {
@@ -186,11 +203,17 @@ run :: proc() -> int {
 			}
 
 			act := picker_handle_event(&p, ui_ev)
+			if act.save_tone && has_tone_path {
+				_ = usage.save_tone_atomic(tone_path, p.skin_tone)
+				p.persisted_tone = p.skin_tone
+			}
 			switch act.kind {
 			case .None:
 			case .Close:
+				save_pending_tone(&p, tone_path, has_tone_path)
 				return 0
 			case .Copy:
+				save_pending_tone(&p, tone_path, has_tone_path)
 				pack_buf: [PACK_MAX * 64]u8
 				pack_len := 0
 				now_unix := time.to_unix_seconds(time.now())
@@ -201,7 +224,7 @@ run :: proc() -> int {
 						copy(pack_buf[pack_len:], s)
 						pack_len += len(s)
 					}
-					usage.record(&p.store, idx, now_unix, arena_alloc)
+					usage.record(&p.store, emoji.base_index(idx), now_unix, arena_alloc)
 				}
 				copy_text := string(pack_buf[:pack_len])
 				if err := gui.copy_to_clipboard(&win, copy_text); err != nil {
@@ -255,6 +278,16 @@ run :: proc() -> int {
 			}
 		}
 	}
+}
+
+// save_pending_tone persists skin_tone if the popup closes with an unsaved change.
+@(private)
+save_pending_tone :: proc(p: ^Picker, tone_path: string, has_tone_path: bool) {
+	if !has_tone_path || p.skin_tone == p.persisted_tone {
+		return
+	}
+	_ = usage.save_tone_atomic(tone_path, p.skin_tone)
+	p.persisted_tone = p.skin_tone
 }
 
 @(private)

@@ -196,6 +196,33 @@ fill_counts :: proc(s: ^Store, counts: []u32) {
 	}
 }
 
+// merge_with_mapper remaps entry indices through map_index and merges duplicates in-place.
+merge_with_mapper :: proc(s: ^Store, map_index: proc(u16) -> u16) {
+	if map_index == nil || len(s.entries) == 0 {
+		return
+	}
+	out := 0
+	for i in 0 ..< len(s.entries) {
+		e := s.entries[i]
+		e.index = map_index(e.index)
+		merged := false
+		for j in 0 ..< out {
+			if s.entries[j].index == e.index {
+				sum := u64(s.entries[j].count) + u64(e.count)
+				s.entries[j].count = u32(min(sum, u64(max(u32))))
+				s.entries[j].last_used = max(s.entries[j].last_used, e.last_used)
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			s.entries[out] = e
+			out += 1
+		}
+	}
+	resize(&s.entries, out)
+}
+
 // top_frequent fills out with emoji indices sorted by count desc, then last_used desc.
 top_frequent :: proc(s: ^Store, out: []u16) -> int {
 	written := 0
