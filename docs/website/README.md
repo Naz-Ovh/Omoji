@@ -36,9 +36,10 @@ Both scripts need `google-chrome` (override with `CHROME=`). Their output is com
 
 ```sh
 pnpm run emoji # src/lib/emoji/sprite.webp and data.json, from ../../data/unicode
-pnpm run og    # static/share.png and static/apple-touch-icon.png, from ../brand and ../screenshots
+pnpm run og    # static/share.png, static/apple-touch-icon.png and ../brand/social-preview.png, from ../brand and ../screenshots
 ```
 
+`social-preview.png` is the card GitHub shows for the repository. Upload it by hand under Settings, General, Social preview.
 `pnpm run emoji` also needs the Noto Color Emoji font installed.
 Choose the demo's emoji in `scripts/emoji-selection.mjs`, and run `pnpm run emoji` afterwards.
 
