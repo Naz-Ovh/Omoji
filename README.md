@@ -41,7 +41,7 @@ Pass flags to the installer after `sh -s --`:
 
 ```sh
 curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --system
-curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --version 0.1.0
+curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --version 1.0.0
 curl -fsSL https://github.com/Naz-Ovh/Omoji/releases/latest/download/install.sh | sh -s -- --uninstall
 ```
 
